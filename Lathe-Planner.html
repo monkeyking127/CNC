@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lathe Operation Planner (offline)</title>
+<style>
+/* VOICE: a modern workshop job sheet – confident, precise, friendly to a beginner.
+   IDEA: the machine itself – graphite castings, a stamped spec plate, safety-orange controls.
+   PICTURE: the live 3D chuck/part and the hatched section drawing; colour-coded operation cards.
+   COLOUR and TYPE: graphite + safety orange + steel blue; DIN-style condensed headings (Barlow Semi Condensed / Bahnschrift / DIN), Inter body, mono numbers.
+   LAYOUT: graphite header band, inputs rail on the left, drawing then plan on the right; stacks on phones. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f5,#0b0f14);--surface:light-dark(#ffffff,#121821);--panel:light-dark(#f5f7fa,#18202b);--sunk:light-dark(#e8ecf1,#0e141b);
+  --line:light-dark(#dbe1e8,#243041);--ink:light-dark(#0f1822,#e7ecf2);--mute:light-dark(#5a6878,#93a2b3);
+  --acc:light-dark(#e8590c,#ff7d2e);--acc-ink:light-dark(#b8440a,#ffa167);--acc-soft:light-dark(#fff0e6,#2a1a10);
+  --blue:light-dark(#2563b6,#6ea8f0);--blue-soft:light-dark(#e8f0fb,#122236);--ok:light-dark(#108a62,#4fd1a0);--warn:light-dark(#b07d00,#f0c35a);--err:light-dark(#c8352a,#ff8277);
+  --hatch:light-dark(#2563b62e,#6ea8f033);--shadow:0 1px 2px rgba(15,24,34,.06),0 6px 20px rgba(15,24,34,.06);
+  --k-turn:#2f7bd8;--k-hole:#7a5cf0;--k-thread:#0e9f9a;--k-cut:#e8590c;--k-cnc:#d1367a;--k-setup:#6b7a8c;--k-check:#16a06c;--k-tail:#b08900;
+  --display:"Barlow Semi Condensed","Bahnschrift","DIN Alternate","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif;
+  --body:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","SF Mono","Cascadia Mono",Consolas,ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.num,input[type=number]{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.94em}
+h1,h2,h3,h4{margin:0;line-height:1.1;text-wrap:balance;font-family:var(--display);font-weight:600;letter-spacing:.005em}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:linear-gradient(135deg,#141b24 0%,#1d2733 55%,#16202b 100%);color:#e9eef4;border-bottom:3px solid var(--acc);position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;background:radial-gradient(600px 200px at 85% -40%,rgba(255,125,46,.18),transparent 70%);pointer-events:none}
+.top-in{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px max(3vw,16px);position:relative;z-index:1}
+.logo{width:52px;height:52px;flex:none}
+.top h1{font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:.01em}
+.top p{margin:2px 0 0;color:#a9b6c4;font-size:14px}
+.plate{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.plate span{font:500 12.5px/1 var(--mono);padding:6px 9px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d7dee6;white-space:nowrap}
+.plate b{font:600 14px/1 var(--display);letter-spacing:.04em;color:#fff;padding-right:4px}
+#installBtn{background:var(--acc);border-color:var(--acc);color:#fff}
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);align-items:start;max-width:1560px;margin:0 auto}
+@media(max-width:940px){.app{grid-template-columns:minmax(0,1fr)}}
+aside{padding:18px 14px 40px 18px;display:grid;gap:14px;position:sticky;top:0;max-height:100vh;overflow:auto;scrollbar-width:thin}
+@media(max-width:940px){aside{position:static;max-height:none;padding:14px}}
+aside section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 16px;box-shadow:var(--shadow)}
+aside h2{font-size:19px;font-weight:600;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+aside h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--acc);color:#fff;font:700 14px/1 var(--display)}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:500;color:var(--mute)}
+.f .w{grid-column:1/-1}
+input[type=number],input[type=text],select{width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);font-size:16px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+select{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23889' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+.chk{display:flex!important;flex-direction:row!important;gap:10px;align-items:center;font-size:14px!important;color:var(--ink)!important;min-height:34px;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:21px;border-radius:21px;background:var(--line);position:relative;cursor:pointer;transition:background .15s;margin:0}
+.chk input::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.chk input:checked{background:var(--acc)}.chk input:checked::after{transform:translateX(15px)}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;border:2px dashed color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:12px;padding:18px 10px;cursor:pointer;background:var(--acc-soft);transition:border-color .15s,background .15s}
+.drop.on,.drop:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--surface))}
+.drop strong{font:600 17px/1.2 var(--display);color:var(--acc-ink)}.drop span{font-size:12.5px;color:var(--mute)}
+.btn{min-height:40px;padding:8px 15px;border-radius:9px;border:1px solid var(--ink);background:var(--ink);color:var(--surface);font-weight:600;font-size:14px;transition:transform .1s,background .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--acc);color:var(--acc-ink)}
+#recentRow[hidden]{display:none!important}
+.sum{font-size:13px;color:var(--mute);margin-top:10px}
+.sum b{color:var(--ink);font-weight:600}
+details summary{cursor:pointer;font:600 18px/1.2 var(--display);min-height:30px;display:flex;align-items:center;gap:8px;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .15s}
+details[open] summary::after{transform:rotate(-135deg)}
+details .f{margin-top:12px}
+.note{font-size:12.5px;color:var(--mute);margin:10px 0 0}
+</style>
+<header class="top">
+  <div class="top-in">
+    <svg class="logo" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="#2a3541" stroke="#3d4b5a" stroke-width="2"/><g fill="#cfd7e0"><rect x="22" y="4" width="8" height="15" rx="1.5"/><rect x="22" y="4" width="8" height="15" rx="1.5" transform="rotate(120 26 26)"/><rect x="22" y="4" width="8" height="15" rx="1.5" transform="rotate(240 26 26)"/></g><circle cx="26" cy="26" r="7" fill="#ff7d2e"/><circle cx="26" cy="26" r="2.6" fill="#1d2733"/></svg>
+    <div><h1>Lathe operation planner</h1><p>Load a turned part, set your stock, get a step-by-step plan.</p></div>
+    <div class="plate" id="machName"><b>WEISS WBL-210E</b><span>1.1 kW</span><span>50–2250 rpm</span><span>125 mm 3-jaw</span><span>MT2 tailstock</span><span>+ Makera Z1</span></div>
+    <button class="btn" id="installBtn" type="button" hidden>Install as app</button>
+  </div>
+</header>
+<div class="app">
+<aside>
+  <section>
+    <h2><b>1</b>Part</h2>
+    <label class="drop" id="drop" tabindex="0">
+      <strong>Open a STEP or STL file</strong>
+      <span>or drop it here · millimetres, turned parts</span>
+      <input type="file" id="file" accept=".stl,.step,.stp" hidden>
+    </label>
+    <div class="f" style="margin-top:12px">
+      <div class="w" id="recentRow" hidden style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end">
+        <label>Your recent parts<select id="recent"></select></label>
+        <button class="btn ghost" id="forget" type="button" title="Remove the selected part from this list">Forget</button></div>
+      <label class="w">Or try an example
+        <select id="demo"></select></label>
+      <label>Turning axis
+        <select id="axis"><option value="auto">Auto</option><option value="0">X</option><option value="1">Y</option><option value="2">Z</option></select></label>
+      <label>STL units
+        <select id="units"><option value="1">mm</option><option value="25.4">inch</option><option value="10">cm</option></select></label>
+      <label class="w">Which end goes in the chuck first
+        <select id="orient"><option value="auto">Auto – least work in Setup 2</option><option value="as">Left end of the model</option><option value="flip">Right end of the model</option></select></label>
+    </div>
+    <div class="sum" id="partSum">–</div>
+  </section>
+  <section>
+    <h2><b>2</b>Stock</h2>
+    <div class="f">
+      <label class="w">Material
+        <select id="mat"></select></label>
+      <label>Bar Ø (mm)
+        <input type="number" id="sd" step="0.5" min="1" inputmode="decimal"></label>
+      <label>Length (mm)
+        <input type="number" id="sl" step="1" min="1" inputmode="decimal"></label>
+      <div class="w"><button class="btn ghost" id="sugg" type="button" style="width:100%">Use suggested size</button></div>
+    </div>
+    <div class="sum" id="stockSum"></div>
+  </section>
+  <section>
+    <h2><b>3</b>Workholding</h2>
+    <div class="f">
+      <label class="w">Tailstock support
+        <select id="tail"><option value="auto">Auto (by stick-out)</option><option value="on">Always use it</option><option value="off">Never</option></select></label>
+      <label class="chk w"><input type="checkbox" id="ctrok">A centre hole may stay in the end</label>
+    </div>
+  </section>
+  <section>
+    <details>
+      <summary>Your machine</summary>
+      <div class="f" id="machF"></div>
+      <p class="note">From your WBL210E spec sheet (item 10103721): 400 mm between centres, 210 / 130 mm swing, 38 mm bore (MT5), 50–2250 rpm, feeds 0.01–0.35 mm/rev, metric threads 0.1–5.0 mm, 1.1 kW. Jaw depth, chuck through-hole and parting reach are estimates – adjust them to your chuck and blade.</p>
+    </details>
+  </section>
+  <section>
+    <details>
+      <summary>Other tools you own</summary>
+      <div class="f" id="shopF"></div>
+      <p class="note">Your 7 indexable holders are built in. Anything a plan needs that isn't ticked here goes on the shopping list.</p>
+    </details>
+  </section>
+</aside>
+
+<main>
+<style>
+main{padding:18px max(2.2vw,14px) 60px 8px;display:grid;gap:18px}
+@media(max-width:940px){main{padding:0 14px 50px}}
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+.card>.hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card>.hd h2{font-size:22px;font-weight:600;margin-right:auto}
+.card>.hd .sum{margin:0;flex-basis:100%}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--sunk);gap:2px}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:34px;font-size:14px;font-weight:600;border-radius:8px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.v3{position:relative;height:clamp(300px,46vh,500px);background:radial-gradient(120% 90% at 50% 0%,light-dark(#ffffff,#1d2733) 0%,light-dark(#e4e9ef,#0d1218) 70%)}
+.v3 canvas{display:block;width:100%;height:100%;cursor:grab}
+.v3 canvas:active{cursor:grabbing}
+.v3 .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:20px}
+.v3 .lg{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--surface) 85%,transparent);backdrop-filter:blur(6px);padding:5px 10px;border-radius:8px;border:1px solid var(--line);pointer-events:none}
+.fig{position:relative;height:clamp(210px,30vh,300px);background:var(--surface)}
+.fig::before{content:"";position:absolute;inset:0;opacity:.45;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:20px 20px;pointer-events:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.warns{display:grid;gap:10px}
+.warns:empty{display:none}
+.wn{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--warn) 35%,var(--line));background:color-mix(in srgb,var(--warn) 9%,var(--surface));font-size:14.5px}
+.wn::before{content:"!";flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--warn);color:#fff;font:700 14px/1 var(--display);margin-top:1px}
+.wn.err{border-color:color-mix(in srgb,var(--err) 40%,var(--line));background:color-mix(in srgb,var(--err) 8%,var(--surface))}.wn.err::before{background:var(--err)}
+.wn.info{border-color:color-mix(in srgb,var(--blue) 30%,var(--line));background:var(--blue-soft)}.wn.info::before{content:"i";background:var(--blue)}
+</style>
+<div class="card">
+  <div class="hd"><h2 id="viewTitle">Setup 1 in the chuck</h2>
+    <div class="seg" role="group" aria-label="Setup shown"><button id="vs1" aria-pressed="true" type="button">Setup 1</button><button id="vs2" aria-pressed="false" type="button">Setup 2</button></div>
+    <button class="btn ghost" id="fit" type="button">Reset view</button></div>
+  <div class="v3" id="v3d"><div class="msg" id="v3msg">Loading the 3D view…</div><div class="lg">Drag to orbit · right-drag or shift-drag to pan · scroll to zoom · orange ring = parting line</div></div>
+</div>
+<div class="card">
+  <div class="hd"><h2>Section drawing</h2><span class="sum">Balloons match the feature list and the plan. Hover a step to highlight it.</span></div>
+  <div class="fig" id="sec"><svg id="secsvg" role="img" aria-label="Half-section drawing of the part in the stock"></svg></div>
+</div>
+<div class="warns" id="warns"></div>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600;background:var(--panel)}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:var(--panel)}
+td.r{text-align:right;white-space:nowrap}
+tr.hl td{background:var(--acc-soft)!important}
+.bal{display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 6px;border-radius:12px;background:var(--blue-soft);color:var(--blue);font:700 13px/1 var(--display);letter-spacing:.02em}
+.spill{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;font:700 13px/1 var(--display);background:var(--sunk);color:var(--mute)}
+.spill.s2{background:var(--acc-soft);color:var(--acc-ink)}
+td select{min-height:36px;padding:4px 30px 4px 8px;font-size:14px;width:auto}
+td input{width:74px!important;min-height:36px!important;padding:4px 8px!important}
+.hint{font-size:12px;color:var(--acc-ink);font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<div class="card">
+  <div class="hd"><h2>Features found</h2><span class="sum">Mark threads, knurls and reamed bores – the model can't show those.</span></div>
+  <div style="overflow-x:auto"><table class="stack" id="ftab"><thead><tr><th>#</th><th>Feature</th><th>Size</th><th>From right end</th><th>Setup</th><th>Special</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<style>
+.plan .hd{position:sticky;top:0;z-index:3;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px)}
+.plan .hd .btn{min-height:38px;padding:6px 14px}
+#progress{font:500 13px/1 var(--mono);color:var(--mute);margin:0;padding:6px 10px;border-radius:8px;background:var(--sunk)}
+.pbar{height:4px;background:var(--sunk)}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),color-mix(in srgb,var(--ok) 60%,#9ff));transition:width .3s}
+.prep{list-style:none;margin:0;padding:14px 16px;display:grid;gap:6px;font-size:14.5px;background:var(--panel);border-bottom:1px solid var(--line)}
+.prep::before{content:"Before you start";font:600 17px/1.2 var(--display);margin-bottom:4px}
+.prep li{padding-left:26px;position:relative}
+.prep li::before{content:"";position:absolute;left:2px;top:4px;width:14px;height:14px;border-radius:4px;border:2px solid var(--ok)}
+.setup{padding:4px 0 10px}
+.setup-hd{display:flex;gap:14px;align-items:center;padding:18px 16px 10px}
+.setup-hd .sn{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:#1a232e;color:#fff;font:700 24px/1 var(--display);box-shadow:inset 0 -3px 0 var(--acc)}
+.setup-hd h3{font-size:23px;font-weight:600}
+.setup-hd p{margin:3px 0 0;color:var(--mute);font-size:14px}
+.tagt{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:6px;font:600 12px/1.2 var(--body);background:color-mix(in srgb,var(--k-tail) 16%,var(--surface));color:var(--k-tail);vertical-align:middle}
+.ops{display:grid;gap:10px;padding:0 16px}
+.op{--k:var(--k-turn);display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 12px;padding:14px 16px 14px 12px;border:1px solid var(--line);border-left:5px solid var(--k);border-radius:12px;background:var(--surface);transition:box-shadow .15s,transform .15s,opacity .2s}
+.op[data-kind=hole]{--k:var(--k-hole)}.op[data-kind=thread]{--k:var(--k-thread)}.op[data-kind=cut]{--k:var(--k-cut)}.op[data-kind=cnc]{--k:var(--k-cnc)}.op[data-kind=setup]{--k:var(--k-setup)}.op[data-kind=check]{--k:var(--k-check)}.op[data-kind=tail]{--k:var(--k-tail)}
+.op.hl{box-shadow:0 0 0 2px color-mix(in srgb,var(--k) 55%,transparent),var(--shadow)}
+.op.done{opacity:.5}.op.done h4{text-decoration:line-through;text-decoration-color:var(--ok);text-decoration-thickness:2px}
+.op .n{display:grid;justify-items:center;align-content:start;gap:8px}
+.op .n span{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--k) 14%,var(--surface));color:var(--k);font:700 17px/1 var(--display)}
+.op .n input{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--line);cursor:pointer;display:grid;place-items:center;margin:0;transition:background .15s,border-color .15s}
+.op .n input:hover{border-color:var(--ok)}
+.op .n input:checked{background:var(--ok);border-color:var(--ok)}
+.op .n input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.op .kind{font:600 11.5px/1 var(--body);color:var(--k);display:inline-flex;align-items:center;gap:6px;margin-top:2px}
+.op .kind::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k)}
+.op h4{margin:5px 0 8px;font-size:20px;line-height:1.15}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.chip{display:inline-flex;gap:6px;align-items:baseline;padding:4px 9px;border-radius:7px;background:var(--sunk);font-size:13px;white-space:nowrap}
+.chip.tool{background:color-mix(in srgb,var(--k) 12%,var(--surface));color:color-mix(in srgb,var(--k) 75%,var(--ink));font-weight:600}
+.chip.tool i{font-weight:400}
+.chip.big{font:600 13.5px/1.1 var(--mono);background:var(--ink);color:var(--surface)}
+.chip i{font-style:normal;color:var(--mute);font-family:var(--body);font-size:12px}
+.chip.big i{color:color-mix(in srgb,var(--surface) 65%,transparent)}
+.op dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:2px 0 8px;font-size:14px;padding:8px 12px;border-radius:9px;background:var(--panel)}
+.op dt{color:var(--mute)}.op dd{margin:0}
+.op ol{margin:4px 0;padding-left:22px;font-size:14.5px;display:grid;gap:4px}
+.op ol li::marker{color:var(--k);font-weight:700;font-family:var(--display)}
+.op .tip,.op .wr{font-size:13.5px;margin:8px 0 0;padding:7px 11px;border-radius:8px}
+.op .tip{background:color-mix(in srgb,var(--ok) 8%,var(--surface));color:var(--ink)}
+.op .tip::before{content:"Tip  ";color:var(--ok);font-weight:700}
+.op .wr{background:color-mix(in srgb,var(--err) 9%,var(--surface));color:var(--ink)}
+.op .wr::before{content:"Watch out  ";color:var(--err);font-weight:700}
+@media(max-width:600px){.op{grid-template-columns:38px minmax(0,1fr);padding:12px 12px 12px 10px}.op .n span{width:36px;height:36px;font-size:15px}.op dl{grid-template-columns:minmax(0,1fr)}.op dt{margin-top:4px}.ops{padding:0 10px}}
+</style>
+<div class="card plan">
+  <div class="hd"><h2>Plan of operations</h2>
+    <span id="progress"></span>
+    <button class="btn ghost" id="reset" type="button">Clear ticks</button>
+    <button class="btn ghost" id="copy" type="button">Copy as text</button>
+    <button class="btn acc" id="sheetBtn" type="button">Setup sheet</button></div>
+  <div class="pbar"><i id="pbar"></i></div>
+  <div id="plan"></div>
+  <p class="note" style="padding:4px 16px 16px">Speeds are starting points for carbide inserts and HSS drills on a small hobby lathe. If it chatters, slow down and take lighter cuts; if the chips are blue, slow down.</p>
+</div>
+<style>
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.tcol{padding:16px 16px 20px}
+.tcol+.tcol{border-left:1px solid var(--line)}
+@media(max-width:760px){.tcol+.tcol{border-left:0;border-top:1px solid var(--line)}}
+.tcol h3{font-size:19px;margin-bottom:12px}
+.tcol ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.tcol li{display:grid;gap:3px;padding:10px 12px;border-radius:10px;background:var(--acc-soft);border:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));font-size:14px}
+.tcol li b{font-weight:600}
+.tcol li span{color:var(--mute)}
+.tcol+.tcol li{background:var(--panel);border-color:var(--line)}
+</style>
+<div class="card" id="toolsCard">
+  <div class="hd"><h2>Recommended tools</h2><span class="sum">Tick anything you already own under "Other tools you own" and it drops off this list.</span></div>
+  <div class="tools" id="tools"></div>
+</div>
+</main>
+</div>
+
+<style>
+#sheetDlg{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.55);display:grid;place-items:center;padding:16px}
+#sheetDlg[hidden]{display:none}
+.sh-panel{background:var(--surface);border-radius:16px;width:min(920px,100%);max-height:calc(100vh - 32px);display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.sh-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.sh-bar h2{font-size:21px;margin-right:auto}
+#shMsg{flex-basis:100%;font-size:13px;color:var(--mute);margin:0}
+#shMsg:empty{display:none}
+.sh-scroll{overflow:auto;padding:18px;background:light-dark(#e9edf1,#0c1014)}
+.sh-body{background:#fff;color:#17212b;max-width:794px;margin:0 auto;padding:36px 40px;box-shadow:0 2px 10px rgba(0,0,0,.12);font-size:13px;line-height:1.45;--blue:#1d5fa6;--acc:#d9480f;--mute:#5b6873;--ink:#17212b;--bg:#fff;--hatch:#1d5fa633;color-scheme:light}
+.sh-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #17212b;padding-bottom:8px;margin-bottom:12px}
+.sh-hd h1{font-size:24px}.sh-hd p{margin:4px 0 0;color:#5b6873}.sh-hd span{font-size:11px;font-weight:600;color:#5b6873;text-transform:uppercase;letter-spacing:.06em}
+.sh-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.sh-facts div{border:1px solid #c9d0d6;padding:4px 8px;display:grid}.sh-facts i{font-style:normal;font-size:11px;color:#5b6873}.sh-facts b{font-size:14px}
+.sh-svg{width:100%;height:auto;border:1px solid #c9d0d6;margin-bottom:8px}
+.sh-warn{border:1px solid #e0b84c;background:#fff7e0;padding:6px 10px;margin:8px 0}.sh-warn p{margin:3px 0}
+.sh-body h2{font-size:16px;border-bottom:1.5px solid #17212b;padding-bottom:3px;margin:16px 0 8px}
+.sh-t{font-size:12px}.sh-t th{background:#f1f4f6;color:#5b6873}.sh-t td,.sh-t th{border-bottom:1px solid #dde2e6;padding:4px 6px}
+.sh-chk,.sh-tools{padding-left:0;list-style:none;margin:0}.sh-chk li{padding-left:20px;position:relative;margin:3px 0}
+.sh-chk li::before,.sh-box{content:"";position:absolute;left:0;top:3px;width:11px;height:11px;border:1.4px solid #17212b}
+.sh-box{position:relative;display:inline-block;margin-right:8px;top:1px}
+.sh-setup h3{background:#17212b;color:#fff;padding:5px 10px;font-size:14px;margin:16px 0 4px}
+.sh-hold{color:#5b6873;margin:0 0 6px}
+.sh-op{border-bottom:1px solid #dde2e6;padding:6px 0 8px;break-inside:avoid}
+.sh-op h4{font-size:14px;margin:0 0 2px}.sh-op p{margin:2px 0 2px 19px}.sh-op ol{margin:3px 0 3px 19px;padding-left:18px}
+.sh-chips{color:#1d5fa6;font-size:12px}.sh-info i{font-style:normal;color:#5b6873}.sh-w{color:#b42318;font-weight:600}.sh-tip{color:#5b6873;font-style:italic;font-size:12px}
+.sh-tools li{margin:4px 0}
+.sh-notes{height:120px;background:repeating-linear-gradient(#fff 0 23px,#c9d0d6 23px 24px)}
+@media(max-width:600px){.sh-body{padding:18px 14px}.sh-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.sh-scroll{padding:8px}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body.sh-open>*:not(#sheetDlg){display:none!important}
+  #sheetDlg{position:static;background:none;padding:0;display:block}
+  .sh-panel{display:block;max-height:none;overflow:visible;box-shadow:none;border-radius:0;width:auto}
+  .sh-bar{display:none}.sh-scroll{overflow:visible;padding:0;background:none}
+  .sh-body{box-shadow:none;max-width:none;padding:0}
+  .sh-body h2,.sh-setup h3{break-after:avoid}
+  .sh-setup h3{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<div id="sheetDlg" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="sh-panel">
+    <div class="sh-bar"><h2 id="shTitle">Setup sheet</h2>
+      <button class="btn acc" id="shPdf" type="button">Save as PDF</button>
+      <button class="btn ghost" id="shPrint" type="button">Print</button>
+      <button class="btn ghost" id="shClose" type="button">Close</button>
+      <p id="shMsg" role="status"></p></div>
+    <div class="sh-scroll"><div class="sh-body" id="shBody"></div></div>
+  </div>
+</div>
+<script>
+/* Lathe planner core – geometry, feature recognition and operation planning. No DOM. */
+(function (G) {
+'use strict';
+const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const r10 = v => Math.round(v / 10) * 10;
+const fd = v => String(Math.round(v * 100) / 100);            // tidy number
+const f1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const round05 = v => Math.round(v * 2) / 2;
+const floor05 = v => Math.floor(v * 2 + 1e-6) / 2;
+
+/* ---------------- shop data ---------------- */
+// Weiss WBL210E (item 10103721) – from the maker's spec sheet
+const MACHINE = { name: 'Weiss WBL-210E', centres: 400, bore: 38, swingBed: 210, swingSlide: 130, bedWidth: 100,
+  spindleTaper: 'MT5', tailTaper: 'MT2', motorKW: 1.1,
+  rpmMin: 50, rpmMax: 2250, feedMin: 0.01, feedMax: 0.35, pitchMin: 0.1, pitchMax: 5.0, tpiMin: 6, tpiMax: 96,
+  quill: 50, topSlide: 70, crossSlide: 80, chuckDia: 125, chuckThru: 30, jawDepth: 20,
+  gripMin: 3, gripMax: 110, partDepth: 12, deadCentreRpm: 800 };
+
+const SHOP = { drillChuck: true, drillChuckMax: 13, centreDrills: true, drills: false,
+  drillSizes: '1-13/0.5', reamers: true, taps: true, dies: true, knurl: true, cnc: true, cnc4: false };
+// Makera Z1 desktop CNC: 200×200×100 mm travel, 115 mm under the gantry, 150 W / 13,000 rpm spindle, 1/8" collet
+const CNC = { name: 'Makera Z1', x: 200, y: 200, z: 100, clear: 115, rpm: 13000, watts: 150, collet: '1/8"', fourth: { d: 80, l: 150 },
+  mats: ['alu', 'brass', 'bronze', 'acetal', 'nylon', 'ti'],
+  cut: { alu: { rpm: 13000, feed: 150, step: 0.1, lube: 'a drop of cutting fluid or WD-40' }, brass: { rpm: 13000, feed: 150, step: 0.1, lube: 'dry' },
+    bronze: { rpm: 11000, feed: 100, step: 0.08, lube: 'a drop of cutting fluid' }, acetal: { rpm: 12000, feed: 300, step: 0.2, lube: 'dry, with an air blast' },
+    nylon: { rpm: 12000, feed: 250, step: 0.2, lube: 'dry, with an air blast' }, ti: { rpm: 5000, feed: 40, step: 0.03, lube: 'cutting oil, never dry' } } };
+
+const TOOLS = {
+  part:  { id: 'MGEHR1212-2', name: 'Parting / grooving blade', ins: 'MGMN200 (2 mm)', width: 2 },
+  t93:   { id: 'SDJCR1212H11', name: '93° profiling tool', ins: 'DCMT11T304 (55°)', plunge: 27 },
+  t95:   { id: 'SCLCR1212H09', name: '95° turning & facing tool', ins: 'CCMT09T304 (80°)' },
+  neut:  { id: 'SDNCN1212H11', name: '62.5° neutral profiling tool', ins: 'DCMT11T304 (55°)', plunge: 55 },
+  thr:   { id: 'SER1212H11', name: 'External threading tool', ins: '11ER 60°' },
+  bore:  { id: 'S12M-SCLCR09', name: 'Ø12 boring bar, 95°', ins: 'CCMT09T304', minBore: 16, reach: 48 },
+  ithr:  { id: 'SNR0012M11', name: 'Ø12 internal threading bar', ins: '11IR 60°', minBore: 16, reach: 40 },
+  cdrill:{ id: 'Centre drill', name: 'Centre / spot drill in tailstock chuck', ins: '' },
+  drill: { id: 'Twist drill', name: 'HSS twist drill in tailstock chuck', ins: '' },
+  ream:  { id: 'Machine reamer', name: 'Reamer in tailstock chuck', ins: '' },
+  tap:   { id: 'Tap', name: 'Tap + tap wrench, guided from tailstock', ins: '' },
+  die:   { id: 'Die', name: 'Die in die-stock, squared off tailstock', ins: '' },
+  knurl: { id: 'Knurling tool', name: 'Knurling tool', ins: '' },
+  centre:{ id: 'MT2 dead centre', name: 'MT2 dead centre in tailstock', ins: '' },
+  file:  { id: 'Fine file / deburr tool', name: 'Fine file or deburring tool', ins: '' },
+  saw:   { id: 'Hacksaw', name: 'Hacksaw (off the lathe)', ins: '' }
+};
+
+const MATERIALS = {
+  alu:    { name: 'Aluminium (6082 / 6061)', vcR: 200, vcF: 250, vcD: 60, fR: 0.12, fF: 0.06, apR: 1.0, apF: 0.2, ld: 4, thr: 200, knurl: 120,
+    lube: 'Paraffin or WD-40 stops aluminium welding to the insert', tip: 'Sharp, polished "ALU" grade inserts give the best finish. Clear stringy swarf with a brush, never fingers.' },
+  fcs:    { name: 'Free-cutting steel (EN1A / 230M07)', vcR: 110, vcF: 140, vcD: 25, fR: 0.1, fF: 0.05, apR: 0.75, apF: 0.15, ld: 3, thr: 120, knurl: 80,
+    lube: 'Neat cutting oil', tip: 'The easiest steel to get a good finish on.' },
+  mild:   { name: 'Mild steel (EN3 / S275)', vcR: 85, vcF: 110, vcD: 22, fR: 0.1, fF: 0.05, apR: 0.6, apF: 0.15, ld: 3, thr: 100, knurl: 70,
+    lube: 'Cutting oil', tip: 'Gummy – if the finish tears, raise the speed rather than the feed.' },
+  brass:  { name: 'Brass (CZ121)', vcR: 150, vcF: 200, vcD: 50, fR: 0.1, fF: 0.05, apR: 1.0, apF: 0.2, ld: 4, thr: 200, knurl: 120,
+    lube: 'Dry', tip: 'Drills can grab and pull into brass: stone a tiny flat on the cutting lips ("dub" them) or ease off at breakthrough.' },
+  bronze: { name: 'Phosphor bronze (PB102)', vcR: 90, vcF: 120, vcD: 28, fR: 0.1, fF: 0.05, apR: 0.6, apF: 0.15, ld: 3.5, thr: 120, knurl: 80,
+    lube: 'Light oil or dry', tip: 'Tough and springy – keep tools sharp.' },
+  ss:     { name: 'Stainless (303)', vcR: 60, vcF: 80, vcD: 12, fR: 0.1, fF: 0.06, apR: 0.5, apF: 0.15, ld: 3, thr: 70, knurl: 50,
+    lube: 'Cutting oil, plenty of it', tip: 'Never let the tool rub without cutting – stainless work-hardens and the next pass skates. Keep the feed on.' },
+  acetal: { name: 'Acetal / Delrin', vcR: 150, vcF: 200, vcD: 50, fR: 0.15, fF: 0.08, apR: 1.5, apF: 0.25, ld: 2.5, thr: 150, knurl: 100,
+    lube: 'Dry (air)', tip: 'Plastic springs away from the tool and grows with heat – take a spring pass and measure once it has cooled.' },
+  nylon:  { name: 'Nylon', vcR: 120, vcF: 160, vcD: 40, fR: 0.15, fF: 0.08, apR: 1.0, apF: 0.25, ld: 2.5, thr: 150, knurl: 100,
+    lube: 'Dry', tip: 'Stringy swarf wraps the work – stop the spindle and clear it. Sharp inserts only.' },
+  ti:     { name: 'Titanium (Grade 5 / Ti-6Al-4V)', vcR: 45, vcF: 55, vcD: 10, fR: 0.1, fF: 0.06, apR: 0.4, apF: 0.15, ld: 3, thr: 50, knurl: 30,
+    lube: 'Plenty of cutting oil – never cut it dry', tip: 'Keep the feed on – rubbing glazes and work-hardens titanium. Sharp coated inserts. Fine titanium swarf can catch fire: sweep it up and keep grinding sparks away.' }
+};
+
+const BARS = [3, 4, 5, 6, 6.35, 8, 9.53, 10, 12, 12.7, 14, 15, 15.88, 16, 18, 19.05, 20, 22, 25, 25.4, 28, 30, 31.75, 32, 35, 38, 38.1, 40, 45, 50, 50.8, 55, 60, 65, 70, 75, 80, 90, 100, 110];
+const METRIC = [[2, .4], [2.5, .45], [3, .5], [4, .7], [5, .8], [6, 1], [8, 1.25], [10, 1.5], [12, 1.75], [14, 2], [16, 2], [18, 2.5], [20, 2.5], [22, 2.5], [24, 3], [27, 3], [30, 3.5], [33, 3.5], [36, 4]];
+
+const feedOf = (f, M) => clamp(f, M.feedMin || 0.01, M.feedMax || 0.35);
+const rpmOf = (vc, d, M) => clamp(r10(vc * 1000 / (PI * Math.max(d, 0.5))), M.rpmMin, M.rpmMax);
+
+/* ---------------- file parsing ---------------- */
+function parseSTL(buf) {
+  const dv = new DataView(buf);
+  if (buf.byteLength >= 84) {
+    const n = dv.getUint32(80, true);
+    if (84 + n * 50 === buf.byteLength) {
+      const out = new Float32Array(n * 9);
+      for (let i = 0; i < n; i++) {
+        const o = 84 + i * 50 + 12;
+        for (let j = 0; j < 9; j++) out[i * 9 + j] = dv.getFloat32(o + j * 4, true);
+      }
+      return out;
+    }
+  }
+  const txt = new TextDecoder().decode(buf);
+  const re = /vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g; const a = []; let m;
+  while ((m = re.exec(txt))) a.push(+m[1], +m[2], +m[3]);
+  if (!a.length) throw new Error('No triangles found in this STL file.');
+  return new Float32Array(a.length - (a.length % 9) ? a.slice(0, a.length - (a.length % 9)) : a);
+}
+
+/* STEP: a small reader for turned parts. It reads the analytic surfaces
+   (cylinders, cones, tori, spheres, planes) and their bounding circles,
+   finds the common axis and rebuilds the turned profile from them. */
+function parseSTEPEntities(text) {
+  const di = text.indexOf('DATA;'); const body = di >= 0 ? text.slice(di + 5) : text;
+  const E = new Map();
+  const re = /#(\d+)\s*=\s*([\s\S]*?);\s*(?=#\d+\s*=|ENDSEC)/g; let m;
+  while ((m = re.exec(body))) {
+    const raw = m[2].trim();
+    const mm = /^([A-Z0-9_]+)\s*\(([\s\S]*)\)$/.exec(raw);
+    if (mm) E.set(+m[1], { t: mm[1], a: parseArgs(mm[2]) });
+    else E.set(+m[1], { t: 'COMPLEX', raw });
+  }
+  return E;
+}
+function parseArgs(s) {
+  let i = 0;
+  function val() {
+    while (s[i] === ' ' || s[i] === '\n' || s[i] === '\r' || s[i] === '\t') i++;
+    const c = s[i];
+    if (c === '(') { i++; const l = []; skip(); if (s[i] === ')') { i++; return l; }
+      for (;;) { l.push(val()); skip(); if (s[i] === ',') { i++; continue; } if (s[i] === ')') { i++; break; } if (i >= s.length) break; } return l; }
+    if (c === "'") { let j = i + 1, out = ''; for (;;) { if (s[j] === "'" && s[j + 1] === "'") { out += "'"; j += 2; continue; } if (s[j] === "'" || j >= s.length) break; out += s[j++]; } i = j + 1; return out; }
+    if (c === '#') { let j = i + 1; while (/\d/.test(s[j])) j++; const r = { ref: +s.slice(i + 1, j) }; i = j; return r; }
+    if (c === '.') { let j = s.indexOf('.', i + 1); const r = { e: s.slice(i + 1, j) }; i = j + 1; return r; }
+    if (c === '$' || c === '*') { i++; return null; }
+    let j = i; while (j < s.length && !/[,)]/.test(s[j])) j++;
+    const tok = s.slice(i, j).trim(); i = j;
+    if (/^[A-Z_][A-Z0-9_]*\(/.test(tok)) return tok;
+    const n = parseFloat(tok); return isNaN(n) ? tok : n;
+  }
+  function skip() { while (/\s/.test(s[i])) i++; }
+  const l = []; skip(); if (!s.length) return l;
+  for (;;) { l.push(val()); skip(); if (s[i] === ',') { i++; continue; } break; }
+  return l;
+}
+const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  len: a => Math.hypot(a[0], a[1], a[2]), norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k] };
+
+function parseSTEP(text) {
+  const scale = /CONVERSION_BASED_UNIT\s*\(\s*'INCH'/i.test(text) ? 25.4 : 1;
+  const E = parseSTEPEntities(text);
+  const get = r => (r && r.ref != null) ? E.get(r.ref) : null;
+  const pt = r => { const e = get(r); return e ? e.a[1].map(x => x * scale) : null; };
+  const dir = r => { const e = get(r); return e ? v3.norm(e.a[1]) : null; };
+  const place = r => { const e = get(r); if (!e) return null; return { o: pt(e.a[1]), z: e.a[2] ? dir(e.a[2]) : [0, 0, 1] }; };
+  const faces = []; const warn = new Set();
+  for (const [, e] of E) {
+    if (e.t !== 'ADVANCED_FACE' && e.t !== 'FACE_SURFACE') continue;
+    const s = get(e.a[2]); if (!s) continue;
+    const f = { type: s.t, circles: [], verts: [], lines: [] };
+    const pl = place(s.a[1]);
+    if (s.t === 'CYLINDRICAL_SURFACE') Object.assign(f, pl, { R: s.a[2] * scale });
+    else if (s.t === 'CONICAL_SURFACE') Object.assign(f, pl, { R: s.a[2] * scale, ang: s.a[3] });
+    else if (s.t === 'TOROIDAL_SURFACE') Object.assign(f, pl, { R: s.a[2] * scale, r: s.a[3] * scale });
+    else if (s.t === 'SPHERICAL_SURFACE') Object.assign(f, pl, { R: s.a[2] * scale });
+    else if (s.t === 'PLANE') Object.assign(f, pl);
+    else { warn.add('Free-form surface (' + s.t.toLowerCase().replace(/_/g, ' ') + ') skipped'); f.type = 'OTHER'; }
+    for (const b of e.a[1] || []) {
+      const fb = get(b); if (!fb) continue; const loop = get(fb.a[1]); if (!loop) continue;
+      if (loop.t === 'VERTEX_LOOP') { const vp = get(loop.a[1]); if (vp) f.verts.push(pt(vp.a[1])); continue; }
+      for (const oe of loop.a[1] || []) {
+        const o = get(oe); if (!o) continue; const ec = get(o.a[3]); if (!ec) continue;
+        for (const vr of [ec.a[1], ec.a[2]]) { const vp = get(vr); if (vp) f.verts.push(pt(vp.a[1])); }
+        let c = get(ec.a[3]);
+        if (c && (c.t === 'SURFACE_CURVE' || c.t === 'SEAM_CURVE')) c = get(c.a[1]);
+        if (c && c.t === 'CIRCLE') { const p = place(c.a[1]); f.circles.push({ o: p.o, z: p.z, R: c.a[2] * scale }); }
+      }
+    }
+    faces.push(f);
+  }
+  // axis: the direction shared by most revolved-surface area (weight by radius)
+  const cand = [];
+  for (const f of faces) if (/CYLINDRICAL|CONICAL|TOROIDAL/.test(f.type)) {
+    let c = cand.find(c => Math.abs(Math.abs(v3.dot(c.z, f.z)) - 1) < 1e-4 && v3.len(v3.cross(v3.sub(f.o, c.o), c.z)) < 1e-3 * Math.max(1, f.R));
+    if (!c) cand.push(c = { o: f.o, z: f.z, w: 0 }); c.w += 1 + f.R;
+  }
+  if (!cand.length) throw new Error('No turned (cylindrical) surfaces found in this STEP file.');
+  cand.sort((a, b) => b.w - a.w);
+  const ax = cand[0];
+  const zOf = p => v3.dot(v3.sub(p, ax.o), ax.z);
+  const rOf = p => { const d = v3.sub(p, ax.o); const z = v3.dot(d, ax.z); return v3.len(v3.sub(d, v3.mul(ax.z, z))); };
+  const coax = f => f.z && Math.abs(Math.abs(v3.dot(f.z, ax.z)) - 1) < 1e-4 && rOf(f.o) < 1e-3;
+  let zmin = Infinity, zmax = -Infinity;
+  const spans = [], odd = [];
+  for (const f of faces) {
+    const P = f.verts.map(p => [zOf(p), rOf(p)]);
+    for (const c of f.circles) if (Math.abs(Math.abs(v3.dot(c.z, ax.z)) - 1) < 1e-4 && rOf(c.o) < 1e-3) P.push([zOf(c.o), c.R]);
+    for (const p of P) { zmin = Math.min(zmin, p[0]); zmax = Math.max(zmax, p[0]); }
+    if (!P.length) continue;
+    const z0 = Math.min(...P.map(p => p[0])), z1 = Math.max(...P.map(p => p[0]));
+    const rmax = Math.max(...P.map(p => p[1]));
+    if (f.type === 'PLANE') {
+      if (!(Math.abs(Math.abs(v3.dot(f.z, ax.z)) - 1) < 1e-4)) odd.push({ z0, z1, rmax, what: 'flat', dist: Math.abs(v3.dot(v3.sub(f.o, ax.o), f.z)) });
+      continue;
+    }
+    if (f.type === 'OTHER') { odd.push({ z0, z1, rmax, what: 'free-form' }); continue; }
+    if (!coax(f)) { odd.push({ z0, z1, rmax, what: f.type === 'CYLINDRICAL_SURFACE' ? 'off-axis hole or boss' : 'off-axis surface' }); continue; }
+    if (z1 - z0 < 1e-6) continue;
+    let fn;
+    if (f.type === 'CYLINDRICAL_SURFACE') fn = () => f.R;
+    else if (f.type === 'CONICAL_SURFACE') {
+      const a = P.reduce((m, p) => p[0] < m[0] ? p : m), b = P.reduce((m, p) => p[0] > m[0] ? p : m);
+      fn = z => a[1] + (b[1] - a[1]) * (z - a[0]) / ((b[0] - a[0]) || 1);
+    } else if (f.type === 'TOROIDAL_SURFACE') {
+      const zc = zOf(f.o), mean = P.reduce((s, p) => s + p[1], 0) / P.length, sg = mean >= f.R ? 1 : -1;
+      fn = z => f.R + sg * Math.sqrt(Math.max(0, f.r * f.r - (z - zc) ** 2));
+    } else if (f.type === 'SPHERICAL_SURFACE') {
+      const zc = zOf(f.o); fn = z => Math.sqrt(Math.max(0, f.R * f.R - (z - zc) ** 2));
+    } else continue;
+    spans.push({ z0, z1, fn });
+  }
+  const L = zmax - zmin;
+  if (!(L > 0)) throw new Error('Could not work out the part length from this STEP file.');
+  const N = clamp(Math.round(L / 0.05), 80, 3000), dz = L / N;
+  const ro = new Float64Array(N), ri = new Float64Array(N), odda = new Uint8Array(N), inOdd = new Uint8Array(N), riMax = new Float64Array(N);
+  for (let i = 0; i < N; i++) {
+    const z = zmin + (i + 0.5) * dz; const rs = [];
+    for (const s of spans) if (z > s.z0 && z < s.z1) rs.push(s.fn(z));
+    rs.sort((a, b) => a - b);
+    let out = rs.length ? rs[rs.length - 1] : 0, inn = 0;
+    if (rs.length >= 2 && out - rs[0] > 0.01) inn = rs[0];
+    let fMin = Infinity, fMax = 0;
+    for (const o of odd) if (z > o.z0 - 1e-6 && z < o.z1 + 1e-6) {
+      if (o.rmax < out - 0.3) { if (o.dist != null) fMin = Math.min(fMin, o.dist); fMax = Math.max(fMax, o.rmax); continue; }
+      odda[i] = 1; if (!rs.length) out = Math.max(out, o.rmax); }
+    if (isFinite(fMin) && fMin > 0.05) { inOdd[i] = 1; inn = inn > 0 ? Math.min(inn, fMin) : fMin; riMax[i] = fMax; }
+    ro[i] = out; ri[i] = inn;
+  }
+  const W = [...warn];
+  return { profile: { L, N, dz, ro, ri, odd: odda, inOdd, riMax, src: 'STEP' }, warnings: W, oddList: odd.map(o => ({ ...o, z0: o.z0 - zmin, z1: o.z1 - zmin })) };
+}
+
+/* ---------------- mesh → lathe frame → profile ---------------- */
+function bbox(pos) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i += 3) for (let j = 0; j < 3; j++) { const v = pos[i + j]; if (v < mn[j]) mn[j] = v; if (v > mx[j]) mx[j] = v; }
+  return { mn, mx };
+}
+function detectAxis(pos) {
+  const { mn, mx } = bbox(pos); const sc = [];
+  for (let a = 0; a < 3; a++) {
+    const b = (a + 1) % 3, c = (a + 2) % 3, eb = mx[b] - mn[b], ec = mx[c] - mn[c];
+    const cb = (mx[b] + mn[b]) / 2, cc = (mx[c] + mn[c]) / 2; let rmax = 0;
+    for (let i = 0; i < pos.length; i += 3) rmax = Math.max(rmax, Math.hypot(pos[i + b] - cb, pos[i + c] - cc));
+    const half = Math.max(eb, ec) / 2 || 1;
+    sc.push({ a, s: Math.abs(eb - ec) / Math.max(eb, ec, 1e-9) + Math.abs(rmax - half) / half, len: mx[a] - mn[a] });
+  }
+  sc.sort((p, q) => (p.s - q.s) || (q.len - p.len));
+  return sc[0].a;
+}
+function toFrame(pos, axis) {
+  const { mn, mx } = bbox(pos); const a = axis, b = (a + 1) % 3, c = (a + 2) % 3;
+  const cb = (mx[b] + mn[b]) / 2, cc = (mx[c] + mn[c]) / 2, out = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) { out[i] = pos[i + a] - mn[a]; out[i + 1] = pos[i + b] - cb; out[i + 2] = pos[i + c] - cc; }
+  return { pos: out, L: mx[a] - mn[a] };
+}
+function sliceProfile(pos, L) {
+  const N = clamp(Math.round(L / 0.1), 60, 2400), dz = L / N, R = 16;
+  const ro = new Float64Array(N), ri = new Float64Array(N), odd = new Uint8Array(N), cr = new Array(N * R);
+  const roMin = new Float64Array(N), inOdd = new Uint8Array(N), riMax = new Float64Array(N);
+  const C = [], S = []; for (let k = 0; k < R; k++) { C.push(Math.cos((k + 0.37) * 2 * PI / R)); S.push(Math.sin((k + 0.37) * 2 * PI / R)); }
+  const nt = pos.length / 9, P = [0, 0, 0, 0];
+  for (let t = 0; t < nt; t++) {
+    const o = t * 9, u = [pos[o], pos[o + 3], pos[o + 6]];
+    const umin = Math.min(u[0], u[1], u[2]), umax = Math.max(u[0], u[1], u[2]);
+    const i0 = Math.max(0, Math.ceil(umin / dz - 0.5)), i1 = Math.min(N - 1, Math.floor(umax / dz - 0.5));
+    for (let i = i0; i <= i1; i++) {
+      const zz = (i + 0.5) * dz + 1e-7; let n = 0;
+      for (let e = 0; e < 3; e++) {
+        const pa = o + e * 3, pb = o + ((e + 1) % 3) * 3, ua = pos[pa], ub = pos[pb];
+        if ((ua - zz) * (ub - zz) < 0 && n < 4) { const s = (zz - ua) / (ub - ua);
+          P[n++] = pos[pa + 1] + s * (pos[pb + 1] - pos[pa + 1]); P[n++] = pos[pa + 2] + s * (pos[pb + 2] - pos[pa + 2]); }
+      }
+      if (n !== 4) continue;
+      const py = P[0], pz = P[1], ey = P[2] - P[0], ez = P[3] - P[1];
+      const r1 = Math.hypot(P[0], P[1]), r2 = Math.hypot(P[2], P[3]);
+      if (r1 > ro[i]) ro[i] = r1; if (r2 > ro[i]) ro[i] = r2;
+      for (let k = 0; k < R; k++) {
+        const den = C[k] * ez - S[k] * ey; if (Math.abs(den) < 1e-14) continue;
+        const tt = (py * ez - pz * ey) / den, ss = (py * S[k] - pz * C[k]) / den;
+        if (tt > 0 && ss >= 0 && ss < 1) (cr[i * R + k] || (cr[i * R + k] = [])).push(tt);
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    const ins = [], outs = [];
+    for (let k = 0; k < R; k++) { const a = cr[i * R + k]; if (!a || !a.length) continue; a.sort((x, y) => x - y);
+      outs.push(a[a.length - 1]); ins.push(a.length % 2 ? 0 : a[0]); }
+    if (!outs.length) { odd[i] = 1; continue; }
+    ins.sort((x, y) => x - y); const med = ins[ins.length >> 1];
+    ri[i] = med > 0.05 ? med : 0;
+    const spread = Math.max(...outs) - Math.min(...outs); roMin[i] = Math.min(...outs);
+    if (ins.length === R && ins.every(v => v > 0)) { const a = Math.min(...ins), b = Math.max(...ins);
+      if (b - a > Math.max(0.08, 0.025 * a)) { inOdd[i] = 1; ri[i] = a; riMax[i] = b; } }
+    if (spread > Math.max(0.08, 0.012 * ro[i]) || outs.length < R) odd[i] = 1;
+    if (ins.some(v => v > 0) && ins.some(v => v === 0) && ri[i] === 0) odd[i] = 1;
+  }
+  return { L, N, dz, ro, ri, odd, roMin, inOdd, riMax, src: 'mesh' };
+}
+function profileFromFns(L, fo, fi, res = 0.05) {
+  const N = Math.round(L / res), dz = L / N, ro = new Float64Array(N), ri = new Float64Array(N);
+  for (let i = 0; i < N; i++) { const z = (i + 0.5) * dz; ro[i] = fo(z); ri[i] = fi ? fi(z) : 0; }
+  return { L, N, dz, ro, ri, odd: new Uint8Array(N), src: 'demo' };
+}
+function reverseProfile(p) {
+  const r = a => { const b = new a.constructor(a.length); for (let i = 0; i < a.length; i++) b[i] = a[a.length - 1 - i]; return b; };
+  const o = { ...p, ro: r(p.ro), ri: r(p.ri), odd: r(p.odd) };
+  for (const k of ['roMin', 'inOdd', 'riMax']) if (p[k]) o[k] = r(p[k]);
+  return o;
+}
+
+/* ---------------- polyline simplification ---------------- */
+function rdp(N, zf, rf, tol) {
+  const keep = new Uint8Array(N); keep[0] = keep[N - 1] = 1; const st = [[0, N - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); if (b <= a + 1) continue;
+    const za = zf(a), ra = rf(a), zb = zf(b), rb = rf(b), dz = zb - za, dr = rb - ra, l = Math.hypot(dz, dr) || 1;
+    let best = -1, bi = -1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs(dr * (zf(i) - za) - dz * (rf(i) - ra)) / l; if (d > best) { best = d; bi = i; } }
+    if (best > tol) { keep[bi] = 1; st.push([a, bi], [bi, b]); }
+  }
+  const idx = []; for (let i = 0; i < N; i++) if (keep[i]) idx.push(i); return idx;
+}
+function polyline(p, arr, i0 = 0, i1 = p.N - 1, tol = 0.02) {
+  const n = i1 - i0 + 1, zf = i => (i0 + i + 0.5) * p.dz, rf = i => arr[i0 + i];
+  return rdp(n, zf, rf, tol).map(i => [zf(i), rf(i)]);
+}
+function prims(p, arr, i0, i1) {
+  const pts = polyline(p, arr, i0, i1), dz = p.dz, out = [];
+  for (let j = 0; j + 1 < pts.length; j++) {
+    const [za, ra] = pts[j], [zb, rb] = pts[j + 1], dzz = zb - za, dr = rb - ra;
+    if (dzz <= 1.6 * dz + 1e-9 && Math.abs(dr) > 0.04) out.push({ k: 'face', z: (za + zb) / 2, rL: ra, rR: rb });
+    else if (Math.abs(dr) <= Math.max(0.02, dzz * 0.004)) out.push({ k: 'dia', z0: za, z1: zb, r: (ra + rb) / 2 });
+    else out.push({ k: 'taper', z0: za, z1: zb, r0: ra, r1: rb });
+  }
+  const m = [];
+  for (const q of out) {
+    const l = m[m.length - 1];
+    if (l && l.k === 'dia' && q.k === 'dia' && Math.abs(l.r - q.r) < 0.025) { l.r = (l.r * (l.z1 - l.z0) + q.r * (q.z1 - q.z0)) / (q.z1 - l.z0); l.z1 = q.z1; }
+    else if (l && l.k === 'face' && q.k === 'face') { l.rR = q.rR; l.z = (l.z + q.z) / 2; }
+    else m.push(q);
+  }
+  for (let j = 0; j < m.length; j++) if (m[j].k === 'face') {
+    const z = m[j].z, a = m[j - 1], b = m[j + 1];
+    if (a) a.z1 = z; if (b) b.z0 = z;
+    if (a && a.k === 'dia') m[j].rL = a.r; if (b && b.k === 'dia') m[j].rR = b.r;
+  }
+  const zs = (i0) * dz, ze = (i1 + 1) * dz;
+  const ext = (q, z, atStart) => { if (q.k !== 'taper') { atStart ? q.z0 = z : q.z1 = z; return; }
+    const s = (q.r1 - q.r0) / (q.z1 - q.z0); if (atStart) { q.r0 -= s * (q.z0 - z); q.z0 = z; } else { q.r1 += s * (z - q.z1); q.z1 = z; } };
+  if (m.length) { if (m[0].k !== 'face') ext(m[0], zs, true); if (m[m.length - 1].k !== 'face') ext(m[m.length - 1], ze, false); }
+  return m.filter(q => q.k === 'face' || q.z1 - q.z0 > 1e-6);
+}
+
+/* ---------------- features ---------------- */
+const isChamferAngle = a => a > 20 && a < 80;
+function classify(list, side, L, openL, openR) {
+  const F = [];
+  for (let j = 0; j < list.length; j++) {
+    const q = list[j], prev = list[j - 1], next = list[j + 1];
+    if (q.k === 'dia') F.push({ side, kind: side === 'out' ? 'dia' : 'bore', z0: q.z0, z1: q.z1, d: 2 * q.r });
+    else if (q.k === 'face') F.push({ side, kind: 'face', z0: q.z, z1: q.z, dL: 2 * q.rL, dR: 2 * q.rR });
+    else {
+      const len = q.z1 - q.z0, ang = Math.atan2(Math.abs(q.r1 - q.r0), len) * 180 / PI;
+      const atL = !prev ? (side === 'out' || openL) : prev.k === 'face', atR = !next ? (side === 'out' || openR) : next.k === 'face';
+      const short = Math.max(len, Math.abs(q.r1 - q.r0)) <= 3.01;
+      let kind = 'taper';
+      if (short && isChamferAngle(ang) && (atL || atR || Math.max(len, Math.abs(q.r1 - q.r0)) <= 1.5)) kind = 'chamfer';
+      const bottomR = !next || (next.k === 'face' && !list[j + 2]), bottomL = !prev || (prev.k === 'face' && j === 1);
+      if (side === 'in' && ((bottomR && !openR) || (bottomL && !openL)) && ang > 40 && Math.min(q.r0, q.r1) < 0.3) kind = 'point';
+      const snap = [30, 45, 60].find(v => Math.abs(v - ang) < 2.5);
+      F.push({ side, kind, z0: q.z0, z1: q.z1, d0: 2 * q.r0, d1: 2 * q.r1, ang: kind === 'chamfer' && snap ? snap : ang });
+    }
+  }
+  // curves: runs of short tapers (with short flats in between)
+  const out = [];
+  for (let j = 0; j < F.length; j++) {
+    const f = F[j], short = x => x && ((x.kind === 'taper' && x.z1 - x.z0 < 3) || (x.kind === 'dia' && x.z1 - x.z0 < 0.8 && x.side === 'out'));
+    if (f.kind === 'taper' && short(f)) {
+      let k = j; while (short(F[k + 1])) k++;
+      const nT = F.slice(j, k + 1).filter(x => x.kind === 'taper').length;
+      if (nT >= 3) { const seg = F.slice(j, k + 1);
+        out.push({ side, kind: 'curve', z0: f.z0, z1: F[k].z1, d0: f.d0, d1: F[k].kind === 'dia' ? F[k].d : F[k].d1,
+          pts: seg.flatMap(x => x.kind === 'dia' ? [[x.z0, x.d], [x.z1, x.d]] : [[x.z0, x.d0], [x.z1, x.d1]]) });
+        j = k; continue; }
+    }
+    out.push(f);
+  }
+  // grooves
+  for (let j = 1; j + 1 < out.length; j++) {
+    const a = out[j - 1], f = out[j], b = out[j + 1];
+    if (f.kind === (side === 'out' ? 'dia' : 'bore') && a.kind === 'face' && b.kind === 'face') {
+      if (side === 'out' && a.dL > f.d + 0.05 && b.dR > f.d + 0.05) { f.kind = 'groove'; f.wallD = Math.min(a.dL, b.dR); a.groove = b.groove = true; }
+      if (side === 'in' && a.dL < f.d - 0.05 && b.dR < f.d - 0.05 && a.dL > 0 && b.dR > 0) { f.kind = 'igroove'; f.wallD = Math.max(a.dL, b.dR); a.groove = b.groove = true; }
+    }
+  }
+  return side === 'in' ? out.filter(f => !(f.kind === 'face' && (Math.min(f.dL, f.dR) < 0.6 || Math.abs(f.dL - f.dR) < 0.4))) : out;
+}
+function extractFeatures(p) {
+  const outer = classify(prims(p, p.ro, 0, p.N - 1), 'out', p.L, true, true);
+  const regions = []; let i = 0;
+  while (i < p.N) {
+    if (p.ri[i] > 0) { let j = i; while (j + 1 < p.N && p.ri[j + 1] > 0) j++;
+      const openL = i === 0, openR = j === p.N - 1;
+      if ((j - i + 1) * p.dz > 0.3) {
+        const feats = classify(prims(p, p.ri, i, j), 'in', p.L, openL, openR);
+        if (p.inOdd) for (const f of feats) if (f.kind === 'bore') {
+          const a = Math.max(i, Math.floor(f.z0 / p.dz)), b = Math.min(j, Math.ceil(f.z1 / p.dz) - 1); let n = 0, s0 = 0, s1 = 0;
+          for (let k = a; k <= b; k++) if (p.inOdd[k]) { n++; s0 += p.ri[k]; s1 += p.riMax[k]; }
+          if (n > 0.5 * (b - a + 1)) { f.kind = 'socket'; f.af = 2 * s0 / n; f.corner = 2 * s1 / n; f.d = f.af;
+            const q = f.corner / f.af; f.shape = q < 1.05 ? 'splined' : q < 1.12 ? 'octagonal' : q < 1.5 ? 'hex' : q < 1.6 ? 'square' : 'non-round'; }
+        }
+        let minD = Infinity, maxD = 0; for (let k = i; k <= j; k++) { minD = Math.min(minD, 2 * p.ri[k]); maxD = Math.max(maxD, 2 * p.ri[k]); }
+        regions.push({ z0: i * p.dz, z1: (j + 1) * p.dz, openL, openR, feats, minD, maxD });
+      }
+      i = j + 1; } else i++;
+  }
+  const oddZones = []; i = 0;
+  while (i < p.N) { if (p.odd[i]) { let j = i; while (j + 1 < p.N && p.odd[j + 1]) j++;
+      if ((j - i + 1) * p.dz > 0.25) { let dMax = 0, dMin = Infinity; for (let k = i; k <= j; k++) { dMax = Math.max(dMax, 2 * p.ro[k]); if (p.roMin) dMin = Math.min(dMin, 2 * p.roMin[k]); }
+        oddZones.push({ z0: i * p.dz, z1: (j + 1) * p.dz, dMax, dMin: isFinite(dMin) ? dMin : null }); }
+      i = j + 1; } else i++; }
+  let maxD = 0, minOD = Infinity; for (let k = 0; k < p.N; k++) { maxD = Math.max(maxD, 2 * p.ro[k]); }
+  for (const f of outer) if (f.kind === 'dia') minOD = Math.min(minOD, f.d);
+  if (!isFinite(minOD)) minOD = maxD;
+  return { outer, regions, oddZones, maxD, minOD, L: p.L };
+}
+function mirrorF(f, L) {
+  const g = { ...f, z0: L - f.z1, z1: L - f.z0 };
+  if ('dL' in f) { g.dL = f.dR; g.dR = f.dL; }
+  if ('d0' in f) { g.d0 = f.d1; g.d1 = f.d0; }
+  if (f.pts) g.pts = f.pts.map(([z, d]) => [L - z, d]).reverse();
+  return g;
+}
+function mirrorFeatures(fx) {
+  const L = fx.L;
+  return { ...fx, outer: fx.outer.map(f => mirrorF(f, L)).reverse(),
+    regions: fx.regions.map(r => ({ ...r, z0: L - r.z1, z1: L - r.z0, openL: r.openR, openR: r.openL, feats: r.feats.map(f => mirrorF(f, L)).reverse() })).reverse(),
+    oddZones: fx.oddZones.map(o => ({ ...o, z0: L - o.z1, z1: L - o.z0 })).reverse() };
+}
+
+/* ---------------- threads & drills ---------------- */
+function metricFor(d, internal) {
+  // returns the best ISO coarse match, and how it was modelled
+  let best = null;
+  for (const [D, P] of METRIC) {
+    const cands = internal ? [[D, 'major'], [D - P, 'tap drill'], [D - 1.0825 * P, 'minor']] : [[D, 'major']];
+    for (const [v, how] of cands) { const e = Math.abs(v - d) - (how === 'tap drill' ? 0.05 : 0); if (e < 0.31 && (!best || e < best.e)) best = { D, P, how, e: Math.max(0, e) }; }
+  }
+  return best;
+}
+function parseSizes(s) {
+  const out = new Set();
+  for (const part of String(s || '').split(/[,;\s]+/)) {
+    const m = /^([\d.]+)-([\d.]+)(?:\/([\d.]+))?$/.exec(part);
+    if (m) { const a = +m[1], b = +m[2], st = +(m[3] || 0.5); for (let v = a; v <= b + 1e-6; v += st) out.add(Math.round(v * 100) / 100); }
+    else if (+part > 0) out.add(+part);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/* ---------------- planning ---------------- */
+function plan(profile, cfg) {
+  const M = { ...MACHINE, ...(cfg.machine || {}) }, SH = { ...SHOP, ...(cfg.shop || {}) };
+  const mat = MATERIALS[cfg.material] || MATERIALS.alu, specials = cfg.specials || {};
+  const base = extractFeatures(profile), L = profile.L;
+  // stable keys on the as-modelled features
+  let kc = 0;
+  for (const f of base.outer) f.key = 'o' + (kc++) + ':' + f.kind + ':' + f1(f.z0);
+  for (const r of base.regions) for (const f of r.feats) f.key = 'i' + (kc++) + ':' + f.kind + ':' + f1(f.z0);
+  const W = [];
+  const flipped = mirrorFeatures(base);
+  const zSplit = fx => { const m = fx.maxD - 0.05; let z = L;
+    for (const f of fx.outer) { const dmax = f.kind === 'dia' ? f.d : f.kind === 'groove' ? f.d : f.kind === 'face' ? 0 : Math.max(f.d0 || 0, f.d1 || 0);
+      if (dmax >= m) z = Math.min(z, f.kind === 'dia' ? f.z0 : (f.d0 >= m ? f.z0 : f.z1)); }
+    return Math.max(0, z); };
+  const score = fx => { const zA = zSplit(fx); let s = zA;
+    s += fx.outer.filter(f => (f.z0 + f.z1) / 2 < zA && f.kind !== 'face').length * 2;
+    for (const r of fx.regions) if (r.openL && !r.openR) s += 5;
+    return s; };
+  let orient = cfg.orient || 'auto';
+  if (orient === 'auto') orient = score(flipped) + 0.5 < score(base) ? 'flip' : 'as';
+  const fx = orient === 'flip' ? flipped : base;
+  const zA = zSplit(fx);
+  const maxD = fx.maxD, minOD = fx.minOD;
+
+  // stock
+  const sugD = BARS.find(b => b >= maxD + (/acetal|nylon/.test(cfg.material) ? 2 : 1) - 0.05) || Math.ceil(maxD + 2);
+  const stockD = +cfg.stockD || sugD;
+  const partOff = { allowL: 0.5, gap: 3 };
+  const needTailGuess = (cfg.tail === 'on');
+  // op2 region features
+  const op1Out = fx.outer.filter(f => (f.z0 + f.z1) / 2 >= zA - 1e-6 || (f.kind === 'face' && f.z0 >= zA - 1e-6));
+  const op2Out = fx.outer.filter(f => !op1Out.includes(f));
+  const op2Turn = op2Out.some(f => f.kind !== 'chamfer' && !(f.kind === 'face'));
+  // can we part it?
+  const leftBore = fx.regions.find(r => r.openL && r.openR);
+  const partDepth = (stockD - (leftBore ? leftBore.feats[0] && (leftBore.feats[0].d || leftBore.feats[0].d0) || 0 : 0)) / 2;
+  const canPart = partDepth <= M.partDepth + 1e-6;
+  const sawKerf = canPart ? 0 : 2;
+  const tailCtrHoleAllow = 0; // decided after tail
+  // tailstock decision (op1)
+  const faceAllow = 1;
+  let stick1 = faceAllow + L + partOff.allowL + TOOLS.part.width + partOff.gap + sawKerf;
+  const rightBore = fx.regions.find(r => r.openR);
+  let tail1 = cfg.tail === 'on' ? true : cfg.tail === 'off' ? false :
+    (stick1 > mat.ld * stockD || stick1 > 2 * mat.ld * Math.max(minOD, 1));
+  const ctrHole = tail1 && !rightBore && !cfg.centreHoleOk;
+  const ctrAllow = ctrHole ? 2 : 0;
+  stick1 += ctrAllow;
+  const grip1 = Math.min(M.jawDepth, Math.max(10, 0.6 * stockD));
+  const needL = Math.ceil((stick1 + grip1) / 5) * 5;
+  const stockL = +cfg.stockL || needL;
+  const stock = { d: stockD, L: stockL, sugD, needL, grip: Math.max(0, Math.min(stockL - stick1, stockD <= M.bore ? stockL : M.jawDepth + 10)), stick: stick1 };
+  if (stockD < maxD + 0.3) W.push({ t: 'err', m: `Stock Ø${fd(stockD)} is too small for the largest diameter Ø${fd(maxD)}. Use Ø${sugD} bar or bigger.` });
+  if (stockD > M.swingSlide) W.push({ t: 'err', m: `Ø${fd(stockD)} is more than the ${M.swingSlide} mm swing over the cross slide.` });
+  if (stockD > M.gripMax) W.push({ t: 'err', m: `Ø${fd(stockD)} is too large for the 125 mm chuck jaws.` });
+  if (stockL < stick1 + 8) W.push({ t: 'err', m: `Stock is too short: you need ${fd(stick1)} mm sticking out plus at least 8–10 mm in the jaws (${needL} mm total).` });
+  else if (stockL - stick1 > M.jawDepth + 15 && stockD > M.bore) W.push({ t: 'info', m: `Stock is ${fd(stockL - stick1 - M.jawDepth)} mm longer than needed and Ø${fd(stockD)} won't pass through the ${M.bore} mm spindle bore – saw it to about ${needL} mm first.` });
+  if (stick1 + 60 > M.centres) W.push({ t: 'err', m: `At ${fd(L)} mm long this part is close to or beyond the ${M.centres} mm between centres.` });
+  const knurledZ = o => fx.outer.some(f => f.kind === 'dia' && (specials[f.key] || {}).type === 'knurl' && f.z0 <= o.z0 + 0.6 && f.z1 >= o.z1 - 0.6);
+  const oddLeft = fx.oddZones.filter(o => !knurledZ(o));
+  if (oddLeft.length) W.push({ t: 'warn', m: `The outside isn't round at ${oddLeft.map(o => f1(L - o.z1) + '–' + f1(L - o.z0)).join(', ')} mm from the right end (flutes, knurl, flats or cross holes). The plan turns the round outline and adds a separate step for it – it can't be cut by turning alone.` });
+  for (const r of fx.regions) if (!r.openL && !r.openR) W.push({ t: 'err', m: 'There is an enclosed internal cavity – it can\'t be machined from one piece.' });
+  if (!canPart) W.push({ t: 'info', m: `Parting Ø${fd(stockD)} needs a ${f1(partDepth)} mm deep cut, more than the ~${M.partDepth} mm reach of your MGEHR1212-2 blade. The plan parts in as far as the blade reaches, saws through the small core left, and faces to length in Setup 2.` });
+
+  /* ----- build ops ----- */
+  const ids = new Map(); let fid = 0;
+  const label = f => { if (!ids.has(f.key)) ids.set(f.key, 'F' + (++fid)); return ids.get(f.key); };
+  const visible = f => !(f.kind === 'face' && f.groove);
+  // number features from the right end in setup-1 frame
+  [...op1Out].reverse().filter(visible).forEach(label);
+  for (const r of [...fx.regions].reverse()) [...r.feats].reverse().filter(visible).forEach(label);
+  [...op2Out].reverse().filter(visible).forEach(label);
+
+  const setups = []; const reliefAdded = new Set(); const W_ = W;
+  const rp = (vc, d) => rpmOf(vc, d, M);
+  const capTail = (rpm, on) => on ? Math.min(rpm, M.deadCentreRpm) : rpm;
+  const spec = f => specials[f.key] || {};
+  const missing = new Map();
+  const cncOK = SH.cnc && CNC.mats.includes(cfg.material);
+  const cut = CNC.cut[cfg.material] || CNC.cut.alu;
+  const need = (what, why) => { if (!missing.has(what)) missing.set(what, why); };
+  const drillList = SH.drills ? parseSizes(SH.drillSizes) : [];
+  const haveDrill = d => drillList.some(x => Math.abs(x - d) < 0.01);
+  const drillName = d => { const s = 'Ø' + fd(d) + ' drill'; if (!haveDrill(d)) need(s, d > SH.drillChuckMax ? 'MT2 taper-shank drill (fits the tailstock quill directly)' : 'twist drill'); return s; };
+
+  function splitThrough(region) {
+    // which internal features can be reached from the right end (diameter never grows going in)
+    const fsR = [...region.feats].sort((a, b) => b.z1 - a.z1); let minSoFar = Infinity, zCut = region.z0;
+    for (const f of fsR) { const d = f.kind === 'bore' ? f.d : f.kind === 'face' ? null : Math.min(f.d0 || f.d || 0, f.d1 || f.d || 0);
+      if (f.kind === 'bore') { if (f.d > minSoFar + 0.02) { zCut = f.z1; break; } minSoFar = Math.min(minSoFar, f.d); } }
+    const isR = f => f.kind === 'face' ? f.z0 > zCut + 1e-6 : f.z0 >= zCut - 1e-6;
+    return { right: region.feats.filter(isR), left: region.feats.filter(f => !isR(f)) };
+  }
+  function boreOps(region0, Lp, setupTail, ops, opt = {}) {
+    // region in setup frame, open on the right
+    const region = region0, fs = opt.feats || region.feats, depthOf = z => Lp - z;
+    const bores = fs.filter(f => f.kind === 'bore');
+    const allB = region.feats.filter(f => f.kind === 'bore');
+    const smallest = allB.reduce((m, f) => !m || f.d < m.d ? f : m, null) || fs[0];
+    const through = region.openL && region.openR;
+    let dMin = smallest ? (smallest.d || Math.min(smallest.d0, smallest.d1)) : region.minD;
+    if (!allB.length) { const sk = region.feats.find(f => f.kind === 'socket'); if (sk) dMin = sk.af; }
+    const deepest = through ? Lp + partOff.allowL + TOOLS.part.width + 1 : depthOf(region.z0);
+    const fullDepth = through ? deepest : depthOf(bores.length ? Math.min(...bores.map(b => b.z0)) : region.z0);
+    const sock = fs.find(f => f.kind === 'socket') || null;
+    const thrF = bores.find(b => spec(b).type === 'thread');
+    const ream = bores.find(b => spec(b).type === 'ream');
+    // what diameter does drilling stop at?
+    let target = dMin, finish = 'drill';
+    if (sock && (!smallest || sock.af <= dMin + 0.01)) { target = cncOK ? floor05(sock.af - 0.6 + 1e-6) : Math.ceil((sock.af + 0.08) * 10) / 10; finish = 'socket'; }
+    else if (thrF && thrF === smallest) {
+      const m = metricFor(thrF.d, true) || { D: thrF.d, P: +spec(thrF).pitch || 1 }; const P = +spec(thrF).pitch || m.P;
+      target = m.D - P; finish = 'tapdrill'; thrF._m = { D: m.D, P };
+    } else if (ream && ream === smallest) { target = dMin - (dMin <= 10 ? 0.2 : 0.3); finish = 'ream'; }
+    else if (Math.abs(dMin * 2 - Math.round(dMin * 2)) < 0.04 && dMin <= 23) finish = 'drill';
+    else if (dMin >= TOOLS.bore.minBore) { target = floor05(dMin - 1.5); finish = 'bore'; }
+    else { finish = 'drill-near'; target = floor05(dMin); }
+    const maxLarger = bores.some(b => b !== smallest && b.d > dMin + 0.3) || fs.some(f => f.kind === 'igroove');
+    let dt = Math.min(round05(target * 10) / 10 === target ? target : Math.floor(target * 10) / 10, 23);
+    if (finish === 'tapdrill' || finish === 'socket') dt = Math.round(target * 10) / 10;
+    const sockDepth = sock ? depthOf(sock.z0) : 0;
+    const blindExtra = sock && !through && !cncOK ? Math.min(2.5, Math.max(0, (L - sockDepth) - 3)) : 0;
+    if (!opt.noDrill) {
+    // centre drill
+    ops.push({ k: 'cdrill', title: 'Spot with a centre drill', tool: TOOLS.cdrill,
+      rpm: rp(mat.vcD, 5), feats: [],
+      steps: ['Put the centre drill in the tailstock drill chuck and slide the tailstock up so the quill is only 10–15 mm out; lock the tailstock to the bed.',
+        `Feed in until the countersink is about ${fd(Math.min(dt * 0.8 + 1, 6))} mm across – just past the pilot tip into the cone.`],
+      tips: ['A centre drill is stiff and starts exactly on the axis; a twist drill on a bare face will wander.', 'Plenty of lube – the tiny tip snaps easily if it clogs.'] });
+    if (!SH.centreDrills) need('Centre drills (A2.5 / BS3)', 'spotting holes and tailstock centres');
+    // drill ladder
+    const ladder = [];
+    if (dt > 6) { const p0 = clamp(round05(dt * 0.4), 3, 8); ladder.push(p0); if (dt > p0 * 2.2) ladder.push(round05(dt * 0.65)); }
+    ladder.push(dt);
+    const tapP = finish === 'tapdrill' && thrF ? (+spec(thrF).pitch || (thrF._m || {}).P || 1) : 0;
+    const tapExtra = tapP && !through ? Math.max(0, Math.min(Math.ceil(3 * tapP * 2) / 2, L - fullDepth - 1.5)) : 0;
+    const extra = blindExtra + tapExtra;
+    const depthTxt = through ? `right through (about ${fd(deepest)} mm, past the parting line)` : `${fd(Math.max(fullDepth, sockDepth) + extra)} mm to full diameter${blindExtra ? ` (${fd(blindExtra)} mm deeper than the socket, so the broach has room for chips)` : ''}${tapExtra ? ` (${fd(tapExtra)} mm deeper than the thread – the relief that lets the tap cut full threads all the way down)` : ''} – measure on the quill scale from where the drill's full diameter meets the face`;
+    ladder.forEach((d, i) => {
+      const peck = /alu|brass|acetal|nylon/.test(cfg.material) ? 2 * d : d;
+      ops.push({ k: 'drill', title: i < ladder.length - 1 ? `Pilot drill Ø${fd(d)}` : `Drill Ø${fd(d)}`, tool: { ...TOOLS.drill, id: drillName(d) },
+        rpm: rp(mat.vcD, d), feats: i === ladder.length - 1 ? fs.filter(visible).map(label) : [],
+        steps: [`Drill ${depthTxt}.`, `Peck: withdraw every ~${fd(Math.max(2, peck))} mm to clear chips${mat.lube !== 'Dry' ? ' and re-lubricate' : ''}.`,
+          ...(deepest > M.quill ? [`The quill only travels ${M.quill} mm: drill ${M.quill - 5} mm, wind the quill back, slide the tailstock along the bed, lock it and carry on.`] : []),
+          ...(d > SH.drillChuckMax ? ['Above 13 mm use a Morse-taper (MT2) drill directly in the quill.'] : [])],
+        tips: i === 0 ? [mat.tip.includes('Drills') ? mat.tip : 'Ease off as the drill breaks through.'] : [] });
+    });
+    const exactNote = finish === 'drill' ? 'Drills cut 0.05–0.1 mm oversize; if this hole is a fit, mark it "Ream" in the feature list.' : null;
+    if (exactNote) ops[ops.length - 1].tips.push(exactNote);
+    if (finish === 'drill-near') ops[ops.length - 1].warn = [`Ø${fd(dMin)} is not a standard drill and is below the ${TOOLS.bore.minBore} mm minimum of your boring bar. Drilled Ø${fd(dt)}; for the exact size you need a Ø${fd(dMin)} reamer (mark the bore "Ream") or a smaller boring bar.`];
+    }
+    // boring
+    const toBore0 = bores.filter(b => !(finish === 'ream' && b === smallest) && !(spec(b).type === 'thread' && b === smallest) && ((finish === 'bore' && b === smallest) || b.d > dt + 0.3));
+    const tooSmall = toBore0.filter(b => b.d < TOOLS.bore.minBore - 0.01 && b.d > dt + 0.3);
+    const toBore = toBore0.filter(b => b.d >= TOOLS.bore.minBore - 0.01);
+    if (tooSmall.length) W.push({ t: 'warn', m: `Counterbore Ø${tooSmall.map(b => fd(b.d)).join(', Ø')} is smaller than the ${TOOLS.bore.minBore} mm minimum of your boring bar – use a drill of that size (flat-bottomed if needed) or a counterbore cutter.` });
+    if (toBore.length) {
+      const bmax = Math.max(...toBore.map(b => b.d), dMin), reach = Math.max(...toBore.map(b => depthOf(b.z0)), 0);
+      const rough = /alu|brass|acetal|nylon/.test(cfg.material) ? 0.5 : 0.3;
+      const rad = (bmax - dt) / 2;
+      ops.push({ k: 'bore', title: 'Bore to size', tool: TOOLS.bore, rpm: capTail(rp(mat.vcF * 0.7, bmax), false),
+        feed: `${fd(feedOf(mat.fF, M))} mm/rev`, feats: toBore.map(label),
+        info: [['Bores', toBore.sort((a, b) => b.z1 - a.z1).map(b => `Ø${fd(b.d)} × ${fd(b.z1 - b.z0)} deep, from ${fd(depthOf(b.z1))} mm`).join('; ')],
+          ['Material to remove', `${fd(rad)} mm per side`], ['Passes', `about ${Math.max(1, Math.ceil((rad - 0.1) / rough))} at ${rough} mm, then 0.1 mm finish`]],
+        steps: ['Set the bar on centre height, square to the axis, with the least overhang that reaches the bottom plus ~5 mm.',
+          'Bring the bar in until it just touches the bore, zero the cross-slide dial, then retract along Z before you start.',
+          'Cut while feeding towards the chuck, wind the carriage back out and only then move the cross slide (outwards = deeper cut for internal work).',
+          'Measure with a bore gauge or telescopic gauge before the last pass.'],
+        tips: ['Internal cuts go the opposite way on the cross-slide dial – write "OUT = deeper" on a sticky note.', reach > TOOLS.bore.reach ? '' : 'Lock the carriage stop at the bore depth so you can\'t run into the bottom.'].filter(Boolean),
+        warn: reach > TOOLS.bore.reach ? [`${fd(reach)} mm deep is beyond about 4× the 12 mm bar shank – expect chatter. Light cuts, slower speed.`] : [] });
+    }
+    for (const g of fs.filter(f => f.kind === 'igroove')) ops.push({ k: 'igroove', title: `Internal groove Ø${fd(g.d)}`, tool: TOOLS.bore, feats: [label(g)], rpm: rp(mat.vcF * 0.5, g.d),
+      steps: [`${fd(g.z1 - g.z0)} mm wide at ${fd(depthOf(g.z1))} mm deep.`], warn: ['Your kit has no internal grooving tool. A boring bar can only cut the face nearest you – you need an internal grooving bar for this, or change the design.'] });
+    if (finish === 'ream') {
+      ops.push({ k: 'ream', title: `Ream Ø${fd(dMin)}`, tool: { ...TOOLS.ream, id: `Ø${fd(dMin)} machine reamer` }, rpm: rp(mat.vcD / 3, dMin), feats: [label(ream)],
+        steps: ['Slow speed, steady feed, plenty of lube. Feed in and back out without stopping the spindle.', 'Never turn a reamer backwards while it\'s in the hole.'], tips: [] });
+      if (!SH.reamers) need(`Ø${fd(dMin)} reamer`, 'precise bore');
+    }
+    const ich = fs.filter(f => f.kind === 'chamfer' && f.z1 >= Lp - 0.01);
+    const dMinHere = Math.min(...fs.filter(f => f.kind === 'bore').map(f => f.d), dMin);
+    for (const c of ich) {
+      const incl = Math.round(2 * c.ang), dTop = Math.max(c.d0, c.d1), std = [90, 120].find(v => Math.abs(v - incl) < 3);
+      const tool = dMin >= TOOLS.bore.minBore ? TOOLS.bore : std ? { ...TOOLS.cdrill, id: `${std}° countersink` } : TOOLS.neut;
+      const steps = tool === TOOLS.neut ? [
+        `This is a ${incl}° included cone – flatter than a standard 90° or 120° countersink – so cut it like a shallow facing cut.`,
+        `Swing the top slide to ${f1(90 - c.ang)}° from the cross slide (${f1(c.ang)}° to the lathe axis) and lock it.`,
+        `Put the neutral tool's point on centre height. Start at the hole edge and feed with the top slide outwards to Ø${fd(dTop)}, ${fd(c.z1 - c.z0)} mm deep. Set each pass deeper with the carriage.`,
+        'Check the size at the face with calipers.']
+        : [`${fd(c.z1 - c.z0)} deep × ${incl}° included, Ø${fd(dTop)} at the face.`];
+      ops.push({ k: 'ichamfer', title: `Countersink Ø${fd(dTop)} × ${incl}°`, tool, rpm: rp(mat.vcF * 0.6, dTop), feed: 'by hand', feats: [label(c)],
+        steps, tips: ['Cut the countersink before any broaching or tapping – it gives the tool a clean lead-in and removes the burr.'] });
+    }
+    if (sock && cncOK) {
+      const af = sock.af, key = Math.round(af), corner = sock.corner, hexCorner = af / Math.cos(PI / 6);
+      const reliefD = corner > hexCorner + 0.3 ? corner - hexCorner : 0;
+      const em = [3, 2, 1.5, 1, 0.8, 0.5].find(v => v <= Math.min(reliefD ? reliefD - 0.1 : 1.0, af / 3)) || 0.5;
+      const reach = Math.ceil(sockDepth + 1);
+      ops.push({ k: 'cnc', title: `Mill the ${sock.shape === 'hex' ? 'hex ' : ''}socket on the ${CNC.name}`, tool: { id: CNC.name, name: 'Desktop CNC', ins: `Ø${fd(em)} mm flat end mill, ${CNC.collet} shank` }, rpm: cut.rpm, feed: `${cut.feed} mm/min`, depth: `${fd(cut.step)} mm per step down`, feats: [label(sock)],
+        info: [['Socket', `${fd(af)} mm across flats (${sock.shape}) × ${fd(sockDepth)} deep`], ['End mill', `Ø${fd(em)} mm, at least ${reach} mm reach`],
+          ['Corners', reliefD ? `the model's corner reliefs (about Ø${fd(reliefD)}) let a Ø${fd(em)} cutter reach full depth in each corner` : `add dog-bone corner reliefs in CAM, or the Ø${fd(em)} cutter leaves R${fd(em / 2)} corners that stop the key seating`],
+          ['Coolant', cut.lube]],
+        steps: [`Leave the part screwed into the threaded holder. Take the holder out of the lathe chuck and clamp it upright in a vise or V-block on the ${CNC.name}, head up. Check the top of the head is below the ${CNC.clear} mm gantry clearance with the tool fitted.`,
+          'Find the centre with the probe on the pilot hole (or the outside of the head), so the hex is concentric with what the lathe made. Set Z zero on the head face.',
+          `In CAM, draw a ${sock.shape === 'hex' ? 'hex' : ''} pocket ${fd(af)} mm across flats, ${fd(sockDepth)} mm deep. Rough leaving 0.05 mm, then one finishing pass at full depth.`,
+          `Step down ${fd(cut.step)} mm at a time at about ${cut.feed} mm/min, ${cut.rpm} rpm. Pause to blow the chips out of the pocket – packed chips snap small cutters.`,
+          `Check with a ${key} mm hex key before unclamping. If it's tight, take another 0.02 mm finishing pass.`],
+        tips: [`The lathe already drilled a Ø${fd(dt)} pilot, so the end mill only trims the corners and flats – much easier on a ${CNC.watts} W spindle.`,
+          'Keep the threaded holder – it\'s also the fixture that holds the next bolt on the CNC.'],
+        warn: [] });
+      need(`Ø${fd(em)} mm flat end mill, ${CNC.collet} shank, ${reach} mm+ reach (buy 2 – small cutters snap)`, `hex socket on the ${CNC.name}`);
+    } else if (sock) {
+      const af = sock.af, key = Math.round(af), corner = sock.corner;
+      ops.push({ k: 'broach', title: `${sock.shape === 'hex' ? 'Hex' : 'Shaped'} socket ${fd(af)} A/F × ${fd(sockDepth)} deep`, tool: { id: sock.shape === 'hex' ? `${key} mm hex push broach` : 'Push broach', name: 'Push broach driven by the tailstock', ins: '' }, rpm: null, feats: [label(sock)],
+        info: [['Across flats', `${fd(af)} mm (${sock.shape}, corners about Ø${fd(corner)})`], ['Depth', `${fd(sockDepth)} mm`], ['Pilot hole', `Ø${fd(dt)} (drilled above)`]],
+        steps: ['A lathe can\'t turn a hexagon. The usual home-shop way is a push broach: a hardened hex punch with stepped teeth.',
+          'Power OFF and stop the spindle turning: leave the chuck key in only while you broach, and take it out before the power goes back on.',
+          'Put the broach in the drill chuck (or behind the quill), square to the face. Oil it.',
+          'Push it in about 0.5–1 mm per stroke with the tailstock handwheel. Pull out often to clear chips. Stop at the socket depth.',
+          'Blow the swarf out of the bottom and check with your hex key.'],
+        tips: ['A rotary broach holder (sits in the tailstock and cuts while the spindle turns slowly) is easier on a small lathe but costs more.',
+          corner > af * 1.2 ? 'Corner-relief holes are there for milled or EDM sockets. A broach cuts sharp corners, so you can leave them out and the key still fits.' : ''],
+        warn: [SH.cnc ? `Your ${CNC.name} can't cut ${(MATERIALS[cfg.material] || mat).name.split(' (')[0].toLowerCase()}, so this socket needs a ${key} mm hex broach or careful hand filing with a ${key} mm key as the gauge.` : `Without a ${key} mm hex broach, this socket needs a mill, or careful hand filing using a ${key} mm key as the gauge.`] });
+      need(`${key} mm hex push broach (or rotary broach)`, 'hex socket');
+    }
+    if (thrF && fs.includes(thrF)) {
+      const m = thrF._m || metricFor(thrF.d, true) || { D: thrF.d, P: 1 }; const P = +spec(thrF).pitch || m.P, D = m.D, len = thrF.z1 - thrF.z0;
+      if (D <= 14 || D < TOOLS.ithr.minBore) {
+        ops.push({ k: 'tap', title: `Tap M${fd(D)}×${fd(P)}`, tool: { ...TOOLS.tap, id: `M${fd(D)}×${fd(P)} tap` }, feats: [label(thrF)], rpm: null,
+          info: [['Tap drill', `Ø${fd(D - P)}`], ['Full thread depth', `${fd(len)} mm`], ...(through ? [] : [['Relief', `hole drilled ${fd(Math.ceil(3 * P * 2) / 2)} mm deeper than the thread`]])],
+          steps: ['Power OFF (isolate at the switch). Put the tap in the wrench and support the back of the wrench with the tailstock centre or drill chuck.',
+            'Turn the tap by hand half a turn forward, quarter turn back to break the chip, keeping the tailstock just following it.', through ? 'Carry on right through.' : 'Blind hole: start with a taper tap, finish with a plug/bottoming tap and back out often to clear chips.'],
+          tips: ['Using the tailstock to guide the tap keeps the thread square – the main reason to tap on the lathe.'] });
+        if (!SH.taps) need(`M${fd(D)}×${fd(P)} tap`, 'internal thread');
+      } else {
+        const h = 0.5413 * P;
+        const W = Math.max(2, round05(2.2 * P)), gD = D + 0.3;
+        if (!through) {
+          ops.push({ k: 'irelief', title: `Internal thread relief Ø${fd(gD)} × ${fd(W)} wide`, tool: { id: 'Internal grooving bar', name: 'Internal grooving bar', ins: '' }, rpm: rp(mat.vcR * 0.4, gD), feed: '0.02–0.04 mm/rev', feats: [label(thrF)],
+            info: [['Position', `at the bottom of the thread, ${fd(len - W)} → ${fd(len)} mm deep`], ['Groove diameter', `Ø${fd(gD)} (just over the thread's major diameter)`]],
+            steps: ['Set the grooving bar on centre, square to the axis. Lock the carriage at the groove position before each plunge.', 'Plunge outwards (the cross slide moves OUT for internal work) to the groove diameter, then retract to the bore centre before winding out.'],
+            tips: ['The threading tool pulls out into this groove at the end of every pass.'], warn: ['Your kit has no internal grooving bar – one is on the recommended tools list.'] });
+          need('Internal grooving bar (Ø12 shank, fits Ø16+ bores)', 'relief groove for a blind internal thread');
+        }
+        ops.push({ k: 'ithread', title: `Single-point internal thread M${fd(D)}×${fd(P)}`, tool: TOOLS.ithr, rpm: Math.min(mat.thr, 150), feats: [label(thrF)],
+          info: [['Bore before threading', `Ø${fd(D - 1.0825 * P)}`], ['Thread depth', `${fd(h)} mm per side`], ['Length', through ? `${fd(len)} mm (through – runs out the far end, no relief needed)` : `${fd(len - W)} mm full thread + ${fd(W)} mm relief`]],
+          steps: passSchedule(h, P).concat([through ? 'The tool runs out of the far end of the hole each pass.' : 'Disengage with the tool tip in the middle of the relief groove.', 'Check with the mating bolt or a thread gauge before the last two passes.']),
+          tips: ['Internal: the cross slide moves OUT to deepen the cut.'] });
+      }
+    }
+    return { through, dMin, maxLarger };
+  }
+
+  function passSchedule(h, P) {
+    const n = clamp(Math.ceil(P * 6 + 2), 5, 14), arr = [];
+    for (let i = 1; i <= n; i++) arr.push(h * Math.sqrt(i / n));
+    const inRange = P >= M.pitchMin - 1e-9 && P <= M.pitchMax + 1e-9;
+    return [inRange ? `Set the thread/feed selector to ${fd(P)} mm pitch (the WBL-210E cuts metric ${fd(M.pitchMin)}–${fd(M.pitchMax)} mm). Set the tool square with a centre gauge, exactly on centre height.`
+      : `⚠ ${fd(P)} mm pitch is outside the ${fd(M.pitchMin)}–${fd(M.pitchMax)} mm the lathe can cut – this thread needs a tap/die or a different pitch.`,
+      `Infeed (radial depth, total): ${arr.map(v => fd(Math.round(v * 100) / 100)).join(' → ')} mm, then 2 spring passes with no extra infeed.`,
+      'At the end of each pass: retract the cross slide first, then disengage / reverse. Leave the half-nut engaged if your manual says to reverse back (metric threads on an imperial leadscrew can\'t use the dial).'];
+  }
+
+  function turnOps(S, ops) {
+    // S.out: outer features in setup frame (tool from the right, z grows towards the tailstock); S.L
+    const Lp = S.L, pos = z => fd(Lp - z);
+    const out = S.out, tail = S.tail, rpmT = v => capTail(v, tail);
+    const dias = out.filter(f => f.kind === 'dia');
+    const sd = S.stockD;
+    // rough
+    const roughList = dias.filter(f => f.d < sd - 0.05).sort((a, b) => b.d - a.d);
+    const otherShapes = out.filter(f => (f.kind === 'taper' || f.kind === 'curve'));
+    const backF = out.filter(f => (f.kind === 'taper' || f.kind === 'curve') && f.d1 > f.d0 + 0.05);
+    const backFaces = out.filter(f => f.kind === 'face' && !f.groove && f.dR > f.dL + 0.05 && f.z0 > 0.01);
+    if (roughList.length || otherShapes.length) {
+      const leave = 0.2;
+      const rows = roughList.map(f => {
+        // turn this diameter from the right end to its left edge (the next shoulder up)
+        const rad = (sd - f.d) / 2; return `Ø${fd(f.d + 2 * leave)} for ${pos(f.z0)} mm from the right end – ${Math.max(1, Math.ceil((rad - leave) / mat.apR))} passes`; });
+      ops.push({ k: 'rough', title: 'Rough turn the outside', tool: TOOLS.t95, rpm: rpmT(rp(mat.vcR, sd)), feed: `${fd(feedOf(mat.fR, M))} mm/rev`, depth: `${fd(mat.apR)} mm per pass (radial)`,
+        feats: [...roughList, ...otherShapes].map(label),
+        info: [['Leave for finishing', `${leave} mm per side (${2 * leave} mm on diameter), 0.1 mm on shoulders`]],
+        steps: [...rows.map(r => r), ...(otherShapes.length ? ['Rough tapers and curves as small steps (staircase) that stay outside the final line, ~0.3 mm clear.'] : []),
+          'Work biggest diameter first, then step down towards the right end. Use the carriage handwheel dial or a stop to hit each shoulder length.'],
+        tips: ['Feed towards the chuck. Stop 0.5 mm short of each shoulder and finish it with the cross slide.', `Speed is for Ø${fd(sd)} – you can go faster on the smaller diameters.`] });
+    }
+    for (const f of out.filter(f => f.kind === 'taper')) {
+      const back = f.d1 > f.d0; const t = back ? (f.ang <= TOOLS.t93.plunge ? TOOLS.t93 : f.ang <= TOOLS.neut.plunge ? TOOLS.neut : TOOLS.part) : TOOLS.t93;
+      ops.push({ k: 'taper', title: `Taper ${fd(f.d0)} → ${fd(f.d1)}`, tool: t, rpm: rpmT(rp(mat.vcF, Math.max(f.d0, f.d1))), feed: `${fd(mat.fF)} mm/rev (by hand on the top slide)`, feats: [label(f)],
+        info: [['Top-slide angle', `${f1(f.ang)}° to the lathe axis`], ['Length', `${fd(f.z1 - f.z0)} mm, from ${pos(f.z1)} to ${pos(f.z0)} mm`]],
+        steps: [`Swing the top slide to ${f1(f.ang)}° and lock it. Feed with the top slide only; set depth with the cross slide.`,
+          ...((f.z1 - f.z0) / Math.cos(f.ang * PI / 180) > M.topSlide ? [`The taper is longer than the ${M.topSlide} mm top-slide travel: cut it in two overlapping sections, or offset the tailstock and turn between centres.`] : [])],
+        warn: back && t === TOOLS.part ? ['This taper faces the chuck too steeply for your turning tools; plunge with the parting tool in steps, then blend.'] : [] });
+    }
+    if (backF.length || backFaces.length) {
+      const items = [...backF, ...backFaces];
+      ops.push({ k: 'back', title: 'Undercut / back-facing shapes', tool: items.some(f => f.kind === 'face' || f.ang > TOOLS.neut.plunge) ? TOOLS.part : TOOLS.neut,
+        rpm: rpmT(rp(mat.vcF * 0.6, sd)), feed: `${fd(feedOf(mat.fF, M))} mm/rev`, feats: items.map(label),
+        steps: items.map(f => f.kind === 'face' ? `Shoulder facing the chuck at ${pos(f.z0)} mm (Ø${fd(f.dL)} up to Ø${fd(f.dR)}): plunge with the parting blade, then side-cut away from the chuck.`
+          : `Shape at ${pos(f.z1)}–${pos(f.z0)} mm gets bigger towards the right end: profile it with the neutral tool, feeding outwards.`),
+        tips: ['The 62.5° neutral tool cuts in both directions and can dip into hollows up to ~55°; the 93° tool only ~27°.'] });
+    }
+    const curves = out.filter(f => f.kind === 'curve');
+    const knurls = dias.filter(f => spec(f).type === 'knurl');
+    for (const f of knurls) { const atStock = S.isFirst && f.z0 < 0.6; ops.push({ k: 'knurl', title: `Knurl Ø${fd(f.d)}`, tool: TOOLS.knurl, rpm: rpmT(mat.knurl), feed: '0.2–0.3 mm/rev', feats: [label(f)],
+      info: [['Turn first to', `Ø${fd(f.d - 0.2)} (knurling raises the diameter)`], ['Length', `${fd(f.z1 - f.z0)} mm at ${pos(f.z1)}–${pos(f.z0)} mm`]],
+      steps: [...(atStock ? [`The knurl ends where the part is parted off, and the bar beyond it is still full size, so the wheels have nowhere to run off. First cut the parting groove about 3 mm deep and 3–4 mm wide (two plunges of the 2 mm blade), starting ${pos(f.z0)} mm from the end.`] : []),
+        'Set the knurling wheels on centre, square to the work. Start with the wheels half over the edge of the section so they bite fully.', 'Plunge firmly in one go (so the pattern tracks), then power-feed along. Several passes deepen it.', 'Lots of oil, and brush the chips out of the wheels.'],
+      tips: ['Knurl before the finishing passes – the force can mark or shift the work.', f.z1 - f.z0 < 8 ? 'On a narrow band, plunge straight in at the full width and don\'t traverse – lock the carriage.' : ''].filter(Boolean) }); if (!SH.knurl) need('Knurling tool', 'knurl'); }
+    // finish
+    const finList = dias.filter(f => f.d < sd - 0.05 && spec(f).type !== 'knurl');
+    if (finList.length || curves.length || out.some(f => f.kind === 'taper')) {
+      const thr = finList.filter(f => spec(f).type === 'thread');
+      ops.push({ k: 'finish', title: 'Finish turn the outside', tool: TOOLS.t93, rpm: rpmT(rp(mat.vcF, Math.max(...finList.map(f => f.d), minOD))), feed: `${fd(feedOf(mat.fF, M))} mm/rev`, depth: `${fd(mat.apF)} mm`,
+        feats: [...finList, ...curves].map(label),
+        info: finList.sort((a, b) => b.z1 - a.z1).map(f => { const m = spec(f).type === 'thread' ? metricFor(f.d) : null; const P = +spec(f).pitch || (m ? m.P : 1);
+          return [`Ø${fd(m ? f.d - 0.1 * P : f.d)}`, `${pos(f.z1)} → ${pos(f.z0)} mm from the right end${m ? ' (thread major, 0.1·P under)' : ''}`]; }),
+        steps: ['Take one light cut, measure with a micrometer, then set the final cut on the cross-slide dial.', 'Check whether your cross-slide dial reads radius or diameter before you dial in the last cut.',
+          'Finish each shoulder by facing outwards from the diameter.'],
+        tips: [thr.length ? 'Thread diameters are turned 0.1 × pitch under nominal so the thread doesn\'t bind.' : '', mat.tip].filter(Boolean) });
+    }
+    for (const f of curves) {
+      const rows = []; const pts = f.pts; const z0 = f.z0, z1 = f.z1, n = Math.min(24, Math.ceil((z1 - z0) / 0.5));
+      for (let i = 0; i <= n; i++) { const z = z1 - (z1 - z0) * i / n; let d = pts[0][1];
+        for (let j = 0; j + 1 < pts.length; j++) if (z >= pts[j][0] - 1e-9 && z <= pts[j + 1][0] + 1e-9) { const t = (z - pts[j][0]) / ((pts[j + 1][0] - pts[j][0]) || 1); d = pts[j][1] + t * (pts[j + 1][1] - pts[j][1]); }
+        rows.push(`${pos(z)} → Ø${fd(d)}`); }
+      ops.push({ k: 'curve', title: `Curved profile ${pos(f.z1)}–${pos(f.z0)} mm`, tool: TOOLS.neut, rpm: rpmT(rp(mat.vcF, Math.max(f.d0, f.d1))), feed: 'by hand', feats: [label(f)],
+        info: [['Handwheel table (distance from right end → diameter)', rows.join(' · ')]],
+        steps: ['Step-turn to the table: at each Z position, wind the cross slide to the diameter shown.', 'Blend the steps with light coordinated moves of both handwheels, then a fine file and emery (tool post moved well clear, file handle fitted).'],
+        tips: ['A radius gauge helps check the shape.'] });
+    }
+    for (const g of out.filter(f => f.kind === 'groove')) {
+      const w = g.z1 - g.z0, plunges = Math.max(1, Math.ceil((w - TOOLS.part.width) / 1.8) + 1), depth = (g.wallD - g.d) / 2;
+      ops.push({ k: 'groove', title: `Groove Ø${fd(g.d)} × ${fd(w)} wide`, tool: TOOLS.part, rpm: rpmT(rp(mat.vcR * 0.5, g.wallD)), feed: '0.03–0.05 mm/rev', feats: [label(g)],
+        info: [['Position', `${pos(g.z1)} → ${pos(g.z0)} mm from the right end`], ['Depth', `${fd(depth)} mm per side`], ['Plunges', String(plunges)]],
+        steps: [`Touch the blade's right (tailstock-side) edge on the end face, zero the carriage, then move it ${pos(g.z1)} mm towards the chuck${'' /* */}.`,
+          plunges > 1 ? `Plunge to depth, step ${fd(Math.min(1.8, w - TOOLS.part.width))} mm towards the chuck and plunge again, then a light side-cut to clean the floor.` : 'Plunge straight in to depth, pause one revolution, retract.'],
+        warn: w < TOOLS.part.width - 0.01 ? [`${fd(w)} mm is narrower than your 2 mm blade – you'd need an MGMN150 (1.5 mm) insert, or widen the groove in the model.`] : [] });
+    }
+    for (const f of dias.filter(f => spec(f).type === 'thread')) {
+      const m = metricFor(f.d) || { D: f.d, P: 1 }; const P = +spec(f).pitch || m.P, D = m.D, len = f.z1 - f.z0;
+      const relief = out.some(g => g.kind === 'groove' && Math.abs(g.z1 - f.z0) < 0.3);
+      const coarseP = (METRIC.find(x => Math.abs(x[0] - D) < 0.01) || [0, P])[1], fine = Math.abs(P - coarseP) > 0.01;
+      const atEnd = f.z0 < 0.6;                                  // thread runs to the chuck-side end of the part
+      const W = Math.max(2, round05(2.2 * P)), gD = Math.round((D - 1.6 * P) * 20) / 20;
+      let reliefNote = '';
+      if (!relief) {
+        if (atEnd && S.isFirst) {
+          reliefNote = `The thread runs to the end that gets parted off. Cut the parting groove first, about ${fd(Math.max(W, 3))} mm wide and ${fd((D - gD) / 2 + 0.3)} mm deep, ${pos(f.z0)} mm from the end – it becomes the thread relief.`;
+        } else if (atEnd) {
+          reliefNote = 'The thread runs off the end of the part, so the tool simply runs out into air – no groove needed.';
+        } else {
+          const gz1 = f.z0 + W, plunges = Math.max(1, Math.ceil((W - TOOLS.part.width) / 1.8) + 1);
+          ops.push({ k: 'relief', title: `Thread relief groove Ø${fd(gD)} × ${fd(W)} wide`, tool: TOOLS.part, rpm: rpmT(rp(mat.vcR * 0.5, D)), feed: '0.03–0.05 mm/rev', feats: [label(f)],
+            info: [['Position', `${pos(gz1)} → ${pos(f.z0)} mm from the right end (against the shoulder)`], ['Groove diameter', `Ø${fd(gD)} – just under the thread's root`], ['Plunges', String(plunges)]],
+            steps: [`Touch the blade's right (tailstock-side) edge on the end face and zero the carriage. Move it ${pos(gz1)} mm towards the chuck and lock the carriage.`,
+              plunges > 1 ? `Plunge to Ø${fd(gD)}, step ${fd(W - TOOLS.part.width)} mm towards the chuck so the blade's left edge just meets the shoulder, and plunge again.` : `Plunge to Ø${fd(gD)}.`,
+              'Break the groove\'s outer edge with a small chamfer so the first thread isn\'t a sharp sliver.'],
+            tips: ['This groove is where the threading tool pulls out at the end of every pass, so each pass stops in the same place and the nut can run right up to the shoulder.'] });
+          reliefNote = `Disengage with the tool tip in the middle of the relief groove, ${fd(f.z0 + W / 2 > 0 ? L - (f.z0 + W / 2) : 0)} mm from the end.`;
+          if (!reliefAdded.has(f.key)) { reliefAdded.add(f.key); W_.push({ t: 'info', m: `Added a ${fd(W)} mm wide thread relief groove (Ø${fd(gD)}) at the end of the M${fd(D)}×${fd(P)} thread. It isn't in your model – add it there so the drawing matches. The full-form thread length becomes ${fd(len - W)} mm.` }); }
+        }
+      }
+      if (D <= 12 && SH.dies && !fine) ops.push({ k: 'die', title: `Die-cut M${fd(D)}×${fd(P)}`, tool: { ...TOOLS.die, id: `M${fd(D)}×${fd(P)} die` }, rpm: null, feats: [label(f)],
+        info: [['Length', `${fd(len)} mm from ${pos(f.z1)} mm`]],
+        steps: ['Chamfer the end first so the die starts. Power OFF.', ...(reliefNote ? [reliefNote.replace('Disengage with the tool tip in', 'Run the die down until it reaches')] : []), 'Push the die-stock square against the end with the tailstock quill (or a die holder), turn the chuck by hand: half turn on, quarter back.', 'Open the die\'s adjusting screw for the first pass, close it for a second pass if the nut is tight.'],
+        tips: ['The tailstock keeps the die square – a die started crooked gives a drunken thread.'] });
+      else {
+        ops.push({ k: 'thread', title: `Single-point thread M${fd(D)}×${fd(P)}`, tool: { ...TOOLS.thr, ins: P <= 1.5 ? '11ER A60 (0.5–1.5) or 11ER 1.25ISO' : '11ER G60 (0.5–3.0)' }, rpm: rpmT(Math.min(mat.thr, 150)), feats: [label(f)],
+        info: [['Turn the diameter to', `Ø${fd(D - 0.1 * P)} first (done in the finishing step)`], ['Thread depth', `${fd(0.6134 * P)} mm per side`],
+          ['Length', !relief && !atEnd ? `${fd(len - W)} mm full thread + ${fd(W)} mm relief, ${pos(f.z1)} → ${pos(f.z0)} mm` : `${fd(len)} mm, ${pos(f.z1)} → ${pos(f.z0)} mm`],
+          ['Check', `M${fd(D)}×${fd(P)} nut, or measure over 3 wires`]],
+        steps: [`Chamfer the start of the thread 45° down to about Ø${fd(D - 1.3 * P)} so it starts cleanly.`, ...(reliefNote ? [reliefNote] : []), ...passSchedule(0.6134 * P, P), 'Check with a nut before the last passes. Stop as soon as the nut runs on smoothly by hand.'],
+        tips: [fine && D <= 12 ? `An M${fd(D)}×${fd(P)} fine-pitch die would also work, but fine dies are less common – single-pointing uses the tool you already have.` : '',
+          'Run slowly the first time – 100 rpm or less – so you have time to pull out at the end of each pass.'].filter(Boolean),
+        warn: [] });
+        if (P <= 1.5) need('11ER A60 threading insert (or 11ER 1.25 ISO)', `check the insert in your SER1212H11 – it must suit ${fd(P)} mm pitch`);
+      }
+      if (D <= 12 && !SH.dies && !fine) need(`M${fd(D)}×${fd(P)} die`, 'external thread');
+    }
+    const ch = out.filter(f => f.kind === 'chamfer');
+    if (ch.length) ops.push({ k: 'chamfer', title: 'Chamfers', tool: TOOLS.neut, rpm: rpmT(rp(mat.vcF, sd)), feed: 'by hand', feats: ch.map(label),
+      steps: ch.map(c => `${fd(c.z1 - c.z0)} × ${Math.round(c.ang)}° at ${pos(c.z1)} mm (Ø${fd(Math.max(c.d0, c.d1))} → Ø${fd(Math.min(c.d0, c.d1))})`)
+        .concat(['For 45° set the top slide to 45° and feed with it, or wind both handwheels the same number of divisions. Tiny edge-breaks (≤0.3 mm) can be done with a fine file.']),
+      tips: ['Chamfer every sharp edge, even if the model doesn\'t show it – it removes burrs and stops cuts to your hands.'] });
+  }
+
+  /* ---- Setup 1 ---- */
+  const s1 = { n: 1, title: 'Setup 1 – first side', ops: [], tail: tail1 };
+  const sd = stockD;
+  s1.hold = `Grip Ø${fd(sd)} bar with ${fd(stock.grip >= M.jawDepth ? M.jawDepth : Math.max(stock.grip, 0))} mm in the jaws and ${fd(stick1)} mm sticking out.`;
+  s1.ops.push({ k: 'hold', title: 'Mount the stock', tool: { id: '3-jaw chuck', name: '125 mm 3-jaw chuck' }, feats: [],
+    steps: [s1.hold, sd <= M.bore ? `Bar up to Ø${M.bore} can pass through the spindle bore, so a long bar can stay in one piece.` : '',
+      'Tighten from all three key sockets. Take the chuck key out straight away – every time.',
+      'Spin the chuck by hand once to check nothing hits the cross slide or tool post.'].filter(Boolean),
+    tips: [`Stick-out = 1 mm facing allowance + ${fd(L)} mm part + ${partOff.allowL} mm finishing allowance + ${canPart ? '2 mm parting blade' : 'saw cut'} + 3 mm clearance to the jaws${ctrAllow ? ' + 2 mm to face off the centre hole' : ''}.`] });
+  s1.ops.push({ k: 'face', title: 'Face the end', tool: TOOLS.t95, rpm: capTail(rp(mat.vcR, sd), false), feed: `${fd(mat.fF)}–${fd(mat.fR)} mm/rev`, depth: '0.3–0.5 mm per pass', feats: [],
+    steps: ['Lock the carriage. Feed the cross slide from the outside to the centre.', 'Take just enough to clean the whole face (~1 mm in total). This face is your 0 for every length in Setup 1.'],
+    tips: ['A little pip left in the middle means the tool is above or below centre height – shim it until the pip disappears.'] });
+  const rb1 = fx.regions.filter(r => r.openR);
+  for (const r of rb1) { if (r.openL) { const sp = splitThrough(r); r._left = sp.left; boreOps(r, L, tail1, s1.ops, { feats: sp.right }); } else boreOps(r, L, tail1, s1.ops); }
+  if (tail1) {
+    if (!rb1.length) s1.ops.push({ k: 'cdrill', title: 'Centre drill for the tailstock', tool: TOOLS.cdrill, rpm: rp(mat.vcD, 5), feats: [], steps: ['Centre drill to about 2/3 of the cone depth (≈Ø5 mm countersink).'], tips: ['The 60° cone gives the dead centre a true seat.'] });
+    const bigBore = rb1.length && rb1[0].feats.length && Math.max(...rb1.map(r => r.maxD)) > 17;
+    s1.ops.push({ k: 'tail', title: 'Bring up the tailstock centre', tool: TOOLS.centre, feats: [],
+      steps: [`Swap the drill chuck for the MT2 dead centre. Grease the tip (it rubs, it doesn't spin).`,
+        rb1.length ? 'The centre seats in the chamfer at the hole mouth.' : 'Seat it in the centre hole.',
+        'Snug the quill, lock it, and re-check after a few minutes running – the part warms, grows and can bind or slacken.', `Keep spindle speed ≤ ${M.deadCentreRpm} rpm with a dead centre.`],
+      tips: [`Stick-out ${fd(stick1)} mm is more than ~${mat.ld}× the diameter, so the end needs support or it will spring away and chatter.`, 'A live (ball-bearing) MT2 centre would let you run faster – a good upgrade.'],
+      warn: bigBore ? ['The hole is larger than the dead centre\'s cone (~18 mm). You\'ll need a bull-nose centre or a turned plug in the bore.'] : [] });
+  }
+  turnOps({ out: op1Out, L, tail: tail1, stockD: sd, isFirst: true }, s1.ops);
+  const oddOp = (o, Lp, ops) => {
+    const depth = o.dMin != null ? (o.dMax - o.dMin) / 2 : null, len = o.z1 - o.z0;
+    const looksFlutes = depth != null && depth < 0.8 && len > 1;
+    ops.push({ k: 'odd', title: looksFlutes ? `Grip flutes on Ø${fd(o.dMax)}` : 'Non-round feature', tool: { id: 'Not a turning job', name: '', ins: '' }, rpm: null, feats: [],
+      info: [['Where', `${fd(Lp - o.z1)} → ${fd(Lp - o.z0)} mm from the end`], ...(depth != null ? [['Depth', `about ${fd(depth)} mm`]] : [])],
+      steps: looksFlutes ? [
+        'Turn this diameter to size first (above). The flutes themselves can\'t be turned – choose one way to make them:',
+        ...(cncOK ? [SH.cnc4 && o.dMax <= CNC.fourth.d
+          ? `${CNC.name} with the 4th-axis module: hold the part by its shank (or in the threaded holder), index each flute and cut it with a small ball-end mill. This is the closest match to the drawing.`
+          : `${CNC.name}: the flutes run along the part, so they need it held on its side and turned between cuts – the 4th-axis module does this. Without it, a straight knurl is simpler.`] : []),
+        'Straight knurl: the closest lathe-only substitute. Gives fine straight ridges rather than the drawn scallops.',
+        'Index and cut: lock the spindle at even steps (a dividing plate on the back of the spindle, or the chuck marked out) and cut each flute with a small ball or end mill in a drill press or mill.',
+        'By hand: mark the divisions and file each flute with a round needle file. Slow, but fine for a one-off.']
+        : [cncOK ? `Do this on the ${CNC.name}: clamp the part (or the holder it's screwed into) in a vise or V-block, probe the turned diameter to find the centre, then mill the flats or drill the cross hole.` : 'This needs a mill, drill press or indexing setup – it can\'t be turned.',
+          ...(SH.cnc && !cncOK ? [`Your ${CNC.name} can't cut this material – use a drill press, file or a bigger mill.`] : [])],
+      tips: ['Do this while the part is still on the bar or held by the shank, so you have something to grip.'] });
+  };
+  const knurled = o => fx.outer.some(f => f.kind === 'dia' && spec(f).type === 'knurl' && f.z0 <= o.z0 + 0.6 && f.z1 >= o.z1 - 0.6);
+  for (const o of fx.oddZones) if (!knurled(o) && (o.z0 + o.z1) / 2 >= zA - 1e-6) oddOp(o, L, s1.ops);
+  if (tail1) s1.ops.push({ k: 'untail', title: ctrHole ? 'Remove the tailstock and face off the centre hole' : 'Retract the tailstock', tool: ctrHole ? TOOLS.t95 : TOOLS.centre, rpm: ctrHole ? rp(mat.vcF, sd) : null, feats: [],
+    steps: ctrHole ? ['Wind the tailstock away.', 'Face 2 mm off the end in light cuts (≤0.3 mm) to remove the centre hole. Re-zero lengths on the new face.'] : ['Wind the tailstock right back before parting – never part off between centres.'] });
+  const endCh = op1Out.filter(f => f.kind === 'chamfer' && f.z1 >= L - 0.01);
+  s1.ops.push({ k: 'deburr', title: 'Deburr and measure', tool: TOOLS.file, feats: [], steps: ['Break any sharp edges with a fine file (handle on, left hand on the handle, keep your arms clear of the chuck).', 'Measure every diameter and length on this side now – it is much harder to re-cut after parting.'] });
+  if (canPart) s1.ops.push({ k: 'part', title: 'Part off', tool: TOOLS.part, rpm: rp(mat.vcR * 0.4, sd), feed: '0.03–0.05 mm/rev, steady', feats: [],
+    info: [['Blade position', `right (tailstock-side) edge ${fd(L + partOff.allowL + ctrAllow * 0)} mm from the end face`]],
+    steps: ['Blade exactly on centre height and square to the work; minimum overhang. Lock the carriage.',
+      'Feed steadily – don\'t let it rub. Lubricate continuously. Back out and widen the groove slightly if it starts to squeal.',
+      'Catch the part (or let it drop onto a rag) – don\'t reach in while the spindle turns.'],
+    tips: [`This leaves ${partOff.allowL} mm on the part to face to length in Setup 2.`, 'Parting is the most likely operation to go wrong on a small lathe: slow, steady and plenty of oil.'] });
+  else s1.ops.push({ k: 'saw', title: 'Part in, then saw through', tool: TOOLS.part, rpm: rp(mat.vcR * 0.4, sd), feed: '0.03–0.05 mm/rev', feats: [],
+    info: [['Blade position', `right (tailstock-side) edge ${fd(L + 1)} mm from the end face`], ['Part in to', `about a Ø${fd(Math.max(2, stockD - 2 * M.partDepth + 1))} core (blade reach ~${M.partDepth} mm)`]],
+    steps: ['Part in as deep as the blade safely reaches, exactly as for normal parting (on centre, square, steady feed, oil).',
+      'Stop the lathe and isolate it. Saw through the small core in the groove with a hacksaw. Catch the part.',
+      'The stub left on the part is faced off in Setup 2.'],
+    tips: ['The extra 1 mm on the length gives room to face off the sawn stub.'] });
+  setups.push(s1);
+
+  /* ---- Setup 2 ---- */
+  const s2 = { n: 2, title: 'Setup 2 – second side', ops: [] };
+  const op2F = op2Out.map(f => mirrorF(f, L));
+  const s1Dias = op1Out.filter(f => f.kind === 'dia').sort((a, b) => b.z1 - a.z1);
+  let gripF = null;
+  for (const f of s1Dias) {
+    const rightOf = fx.outer.filter(g => g.z0 >= f.z1 - 1e-6 && g.kind !== 'face' && g.kind !== 'chamfer');
+    const maxRight = Math.max(0, ...rightOf.map(g => g.d || Math.max(g.d0 || 0, g.d1 || 0)));
+    const lenRight = rightOf.length ? L - f.z1 : 0; f._in = lenRight;
+    if (f.z1 - f.z0 >= Math.max(6, 0.5 * f.d) && spec(f).type !== 'thread' && spec(f).type !== 'knurl' && (lenRight < 0.6 || maxRight <= Math.min(M.chuckThru, f.d)) && f.d >= M.gripMin) { gripF = f; break; }
+  }
+  let threadHold = null;
+  if (!gripF) {
+    const tf = s1Dias.find(f => spec(f).type === 'thread' && f.z1 - f.z0 >= 6);
+    if (tf) { const m = metricFor(tf.d) || { D: tf.d, P: 1 }; threadHold = { f: tf, D: m.D, P: +spec(tf).pitch || m.P }; }
+  }
+  const op2Len = gripF ? gripF.z0 : L;
+  const gripLen = gripF ? Math.min(M.jawDepth, gripF.z1 - gripF.z0) : 0;
+  const op2Over = gripF ? gripF.z0 : L;
+  const stick2 = gripF ? L - gripF.z1 + (L - gripF.z1 > 0.6 ? 0 : 0) : L;
+  const op2Stick = op2Len + 1;
+  const op2MinD = Math.min(...op2F.filter(f => f.kind === 'dia').map(f => f.d), maxD);
+  const tail2 = cfg.tail === 'on' ? op2Turn : cfg.tail === 'off' ? false : (op2Turn && (op2Stick > mat.ld * stockD || op2Stick > 2 * mat.ld * op2MinD));
+  s2.tail = tail2;
+  s2.hold = threadHold ? `Screw the part by its M${fd(threadHold.D)}×${fd(threadHold.P)} thread into a tapped holder held in the chuck, head outwards.` : gripF ? `Turn the part round and grip it on the finished Ø${fd(gripF.d)} (${fd(gripF.z1 - gripF.z0)} mm long${gripF._in > 0.6 ? `, starting ${fd(gripF._in)} mm in from the end` : ''}), about ${fd(gripLen)} mm in the jaws.`
+    : 'Turn the part round. There\'s no plain finished diameter long enough to grip – see the warning.';
+  if (threadHold) {
+    const { D, P, f } = threadHold, td = Math.round((D - P) * 10) / 10, hd = Math.max(D + 8, 20), len = Math.min(f.z1 - f.z0, 15);
+    s2.ops.push({ k: 'holder', title: 'Make a threaded holder', tool: { id: `M${fd(D)}×${fd(P)} tap`, name: 'Tap, guided from the tailstock', ins: '' }, rpm: rp(mat.vcD, D - P), feats: [label(f)],
+      info: [['Holder', `scrap aluminium bar Ø${fd(hd)} or bigger`], ['Tap drill', `Ø${fd(td)}`], ['Thread depth', `${fd(len + 2)} mm`]],
+      steps: ['Don\'t grip a thread in the jaws – they crush the crests and it won\'t run true.',
+        `Easiest holder: the bar still in the chuck after parting off (or any scrap Ø${fd(hd)}+). Face it, centre drill, drill Ø${fd(td)} about ${fd(len + 5)} deep, then tap M${fd(D)}×${fd(P)} with the tap guided from the tailstock (power off).`,
+        'Face the holder again lightly so its face is square to the thread. Leave the holder in the chuck – don\'t take it out until the part is finished.'],
+      tips: ['Because the holder is tapped in place, the part runs true to the spindle, usually better than gripping in the jaws.', 'Using the bar end costs about 20 mm of stock. Saw it off afterwards and keep it as a fixture for the next bolt.'] });
+    need(`M${fd(D)}×${fd(P)} tap (+ Ø${fd(td)} tap drill)`, 'threaded holder for Setup 2');
+    s2.ops.push({ k: 'hold', title: 'Screw the part into the holder', tool: { id: 'Threaded holder', name: '' }, feats: [],
+      steps: ['Screw the part in by hand until the head\'s shoulder seats firmly against the holder face.', 'Lock it with a strap wrench or a rag around the head – the cutting force tightens it further when facing.',
+        'To remove it afterwards, hold the holder still (chuck key in, power off) and unscrew the part by hand.'],
+      tips: ['Facing pushes towards the chuck and turns the part the same way it screws in, so it won\'t loosen.'] });
+  } else
+  s2.ops.push({ k: 'hold', title: 'Turn the part round and re-chuck', tool: { id: '3-jaw chuck', name: '125 mm 3-jaw chuck' }, feats: gripF ? [label(gripF)] : [],
+    steps: [s2.hold, 'Wrap the finished diameter in a strip of aluminium can or brass shim so the jaws don\'t mark it.',
+      gripF && gripF._in > 0.6 ? 'Smaller sections poke into the chuck body – push in until the shoulder sits against the jaw faces, so it runs square.' : 'Seat the shoulder against the jaw faces if there is one, so the part runs square.',
+      'Check it runs true: spin by hand and watch the gap to a tool tip, or use a dial indicator. Tap lightly and re-tighten if it wobbles.'],
+    tips: ['3-jaw chucks are rarely better than 0.05 mm repeatable. If both ends must be concentric, finish the critical diameters in one setup.'],
+    warn: gripF || threadHold ? [] : ['No good gripping diameter: consider keeping extra stock as a temporary "chucking spigot" that you saw off and face afterwards, or a split collar/mandrel.'] });
+  s2.ops.push({ k: 'face', title: 'Face to length', tool: TOOLS.t95, rpm: rp(mat.vcF, sd), feed: `${fd(feedOf(mat.fF, M))} mm/rev`, feats: [],
+    steps: [`Face until the overall length is ${fd(L)} mm. Measure with calipers, take 0.1–0.2 mm cuts as you get close.`, 'This face is your new 0 for Setup 2 lengths.'],
+    tips: ['Measure the overall length with the part still in the chuck (calipers over both ends).',
+      op2Over > mat.ld * Math.max(gripF ? gripF.d : maxD, 1) ? `About ${fd(op2Over)} mm hangs out of the jaws here – keep facing cuts light (0.1–0.2 mm) and the tool sharp.` : ''] });
+  const rb2 = fx.regions.filter(r => r.openL && !r.openR).map(r => ({ ...r, z0: L - r.z1, z1: L - r.z0, openL: r.openR, openR: r.openL, feats: r.feats.map(f => mirrorF(f, L)).reverse() }));
+  for (const r of rb2) boreOps(r, L, tail2, s2.ops);
+  // through-bore features reachable only from this end (counterbores, mouth chamfer)
+  for (const r of fx.regions.filter(r => r.openL && r.openR && r._left && r._left.length)) {
+    const mr = { ...r, z0: L - r.z1, z1: L - r.z0, openL: r.openR, openR: r.openL, feats: r.feats.map(f => mirrorF(f, L)).reverse() };
+    const keys = new Set(r._left.map(f => f.key));
+    boreOps(mr, L, tail2, s2.ops, { noDrill: true, feats: mr.feats.filter(f => keys.has(f.key)) });
+  }
+  if (tail2) s2.ops.push({ k: 'tail', title: 'Support with the tailstock', tool: TOOLS.centre, feats: [], steps: ['Centre drill this end, then bring up the dead centre (greased) as in Setup 1.'],
+    warn: ['This leaves a centre hole in the finished end – fine for most parts, or plan a hole there.'] });
+  turnOps({ out: op2F, L, tail: tail2, stockD: sd }, s2.ops);
+  for (const o of fx.oddZones) if (!knurled(o) && (o.z0 + o.z1) / 2 < zA - 1e-6) oddOp({ ...o, z0: L - o.z1, z1: L - o.z0 }, L, s2.ops);
+  s2.ops.push({ k: 'deburr', title: 'Deburr and final check', tool: TOOLS.file, feats: [], steps: ['Break all sharp edges.', 'Check every dimension against the model, then remove the part.'] });
+  setups.push(s2);
+
+  // tidy
+  for (const s of setups) s.ops.forEach((o, i) => { o.n = i + 1; o.tips = (o.tips || []).filter(Boolean); o.warn = o.warn || []; o.info = o.info || []; });
+  // feature table
+  const allF = [];
+  const pushF = (f, setup, frameL) => { if (!visible(f)) return; allF.push({ ...f, id: label(f), setup, fromRight: frameL - f.z1 }); };
+  for (const f of op1Out) pushF(f, 1, L);
+  for (const r of fx.regions) for (const f of r.feats) pushF(f, !r.openR ? 2 : (r._left && r._left.includes(f) ? 2 : 1), L);
+  for (const f of op2Out) pushF(f, 2, L);
+  allF.sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
+  for (const f of allF) {
+    if (f.kind === 'dia') { const m = metricFor(f.d); const nb = fx.outer.filter(g => Math.abs(g.z1 - f.z0) < 0.3 || Math.abs(g.z0 - f.z1) < 0.3);
+      if (m && m.e < 0.06 && f.d <= 24 && (f.z0 < 1.5 || f.z1 > L - 1.5 || nb.some(g => g.kind === 'groove'))) f.hint = `M${fd(m.D)}?`; }
+    if (f.kind === 'bore') { const m = metricFor(f.d, true); if (m && m.how === 'tap drill' && m.e < 0.12) f.hint = `M${fd(m.D)}?`; }
+  }
+  const miss = [...missing].map(([k, v]) => ({ tool: k, why: v }));
+  const drillsNeeded = miss.filter(m => /drill$/.test(m.tool) && /twist/.test(m.why)).map(m => m.tool.replace(' drill', ''));
+  const forPart = [];
+  if (drillsNeeded.length) forPart.push({ tool: 'HSS-Co (M35) jobber drill set, 1–13 mm in 0.5 mm steps', why: `Needed here: ${drillsNeeded.join(', ')}.`, extra: drillsNeeded.filter(d => Math.abs(parseFloat(d.slice(1)) * 2 - Math.round(parseFloat(d.slice(1)) * 2)) > 0.01) });
+  for (const m of miss) if (!(/drill$/.test(m.tool) && /twist/.test(m.why))) forPart.push({ tool: m.tool, why: m.why });
+  if (miss.some(m => /broach/.test(m.tool))) forPart.push({ tool: 'Broach guide bush (optional)', why: 'A collar that keeps a push broach square. You can turn your own on the lathe.' });
+  const general = [
+    { tool: 'MT2 live (rotating) centre', why: 'Replaces the dead centre for tailstock support – no grease, no 800 rpm limit, no heat.' },
+    { tool: '0–25 mm and 25–50 mm micrometers', why: 'Calipers are fine to ±0.05; a micrometer is what lets you hit a fit or a thread diameter.' },
+    { tool: 'Dial test indicator + magnetic base', why: 'Checks that work runs true after re-chucking and sets tools square.' },
+    { tool: 'Centre gauge (60° fishtail) and thread pitch gauge', why: 'Sets the threading tool square to the work and checks the pitch.' },
+    { tool: 'Spare inserts for your holders', why: 'CCMT09T304 and DCMT11T304 (ALU grade for aluminium, coated for steel), MGMN200 for the parting blade, 11ER A60 for threading.' },
+    { tool: 'Tool-height shims or a centre-height gauge', why: 'Every cut, especially facing and parting, depends on the tip being exactly on centre.' },
+    { tool: 'Deburring tool and a set of needle files', why: 'Quick, safe edge breaking off the lathe.' },
+    { tool: 'Cutting fluid', why: 'Paraffin or WD-40 for aluminium; neat cutting oil for steel; tapping paste for taps, dies and broaches.' }
+  ];
+  const prep = [
+    `Tool tips on centre height: check each holder against the tailstock centre point and shim under the shank. Your 12 mm shanks suit the 105 mm centre height.`,
+    'Shortest possible tool overhang from the tool post.',
+    `Cutting fluid: ${mat.lube}.`,
+    'Safety glasses on; no gloves, loose sleeves or jewellery near the chuck; long hair tied back.',
+    'Run the lathe on slow speed with the stock in the chuck first – check it runs true and nothing collides.'
+  ];
+  return { threadHold: threadHold ? { D: threadHold.D, P: threadHold.P, z1: threadHold.f.z1, z0: threadHold.f.z0 } : null, orient, flipped: orient === 'flip', fx, zA, stock, setups, warnings: W, features: allF, missing: miss, recommend: { forPart, general }, prep, mat, tail1, tail2, gripF, canPart, ctrAllow, stick1, L, maxD };
+}
+
+/* ---------------- display geometry ---------------- */
+function loopOf(p) {
+  const o = polyline(p, p.ro), n = polyline(p, p.ri);
+  const loop = [[0, p.ri[0]], [0, p.ro[0]], ...o, [p.L, p.ro[p.N - 1]], [p.L, p.ri[p.N - 1]], ...n.slice().reverse()];
+  return loop;
+}
+function revolve(p, seg = 64) {
+  const loop = loopOf(p), out = [];
+  for (let j = 0; j < loop.length; j++) {
+    const [za, ra] = loop[j], [zb, rb] = loop[(j + 1) % loop.length];
+    if (ra < 1e-6 && rb < 1e-6) continue; if (Math.abs(za - zb) < 1e-9 && Math.abs(ra - rb) < 1e-9) continue;
+    for (let k = 0; k < seg; k++) {
+      const t0 = k / seg * 2 * PI, t1 = (k + 1) / seg * 2 * PI, c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      const A = [za, ra * c0, ra * s0], B = [zb, rb * c0, rb * s0], C = [zb, rb * c1, rb * s1], D = [za, ra * c1, ra * s1];
+      out.push(...A, ...B, ...C, ...A, ...C, ...D);
+    }
+  }
+  return new Float32Array(out);
+}
+
+/* ---------------- demo parts ---------------- */
+function lerpPts(pts) { return z => { for (let i = 0; i + 1 < pts.length; i++) if (z >= pts[i][0] && z <= pts[i + 1][0]) { const [a, ra] = pts[i], [b, rb] = pts[i + 1]; return b === a ? rb : ra + (rb - ra) * (z - a) / (b - a); } return pts[pts.length - 1][1]; }; }
+const DEMOS = {
+  spindle: { name: 'Stepped spindle with M10 thread', auto: [{ kind: 'dia', d: 10, type: 'thread' }],
+    make: () => profileFromFns(70, lerpPts([[0, 9], [1, 10], [22, 10], [22, 7], [24, 7], [24, 7.5], [50, 7.5], [50, 6], [52, 6], [52, 5], [69, 5], [70, 4]]), null) },
+  bush: { name: 'Flanged bush (Ø16 bore)',
+    make: () => profileFromFns(30, lerpPts([[0, 13.5], [0.5, 14], [6, 14], [6, 10.5], [29, 10.5], [30, 9.5]]), lerpPts([[0, 9], [1, 8], [30, 8]])) },
+  knob: { name: 'Knurled knob with tapped hole', auto: [{ kind: 'dia', d: 22, type: 'knurl' }, { kind: 'bore', d: 5, type: 'thread' }],
+    make: () => profileFromFns(28, lerpPts([[0, 10], [1, 11], [14, 11], [15, 10], [15, 7], [26, 7], [26.5, 6.5], [28, 6.5]]), z => z > 14 ? 2.5 : (z > 12.5 ? 2.5 * (z - 12.5) / 1.5 : 0)) },
+  pin: { name: 'Long pin (needs tailstock)',
+    make: () => profileFromFns(120, lerpPts([[0, 5.5], [0.5, 6], [100, 6], [100, 4], [119.5, 4], [120, 3.5]]), null) }
+};
+
+G.LP = { MACHINE, SHOP, CNC, TOOLS, MATERIALS, BARS, METRIC, parseSTL, parseSTEP, detectAxis, toFrame, sliceProfile, profileFromFns, reverseProfile,
+  extractFeatures, plan, revolve, loopOf, DEMOS, metricFor, fd, f1, parseSizes, polyline };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fd = LP.fd;
+const store = { get(k, d) { try { const v = localStorage.getItem('lathePlanner.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lathePlanner.' + k, JSON.stringify(v)); } catch (e) {} } };
+
+const S = { profile: null, mesh: null, name: '', src: '', rawPos: null, specials: {}, plan: null, view: 1, done: new Set(), demoKey: null,
+  machine: (() => { const st = store.get('machine', {}), OLD = { swingSlide: 110, rpmMax: 2500, topSlide: 60 };
+    for (const k in OLD) if (st[k] === OLD[k]) delete st[k];   // drop earlier guessed defaults
+    return { ...LP.MACHINE, ...st }; })(), shop: { ...LP.SHOP, ...store.get('shop', {}) } };
+
+/* ---------- static controls ---------- */
+$('mat').innerHTML = Object.entries(LP.MATERIALS).map(([k, m]) => `<option value="${k}">${esc(m.name)}</option>`).join('');
+$('mat').value = store.get('mat', 'alu');
+$('demo').innerHTML = '<option value="">—</option>' + Object.entries(LP.DEMOS).map(([k, d]) => `<option value="${k}">${esc(d.name)}</option>`).join('');
+const MF = [['centres', 'Between centres (mm)'], ['bore', 'Spindle bore (mm)'], ['swingSlide', 'Swing over cross slide'], ['rpmMin', 'Min rpm'], ['rpmMax', 'Max rpm'], ['feedMax', 'Max power feed (mm/rev)'], ['pitchMax', 'Max metric pitch (mm)'],
+  ['quill', 'Quill travel (mm)'], ['topSlide', 'Top-slide travel (mm)'], ['crossSlide', 'Cross-slide travel (mm)'], ['jawDepth', 'Usable jaw depth (mm)'], ['chuckThru', 'Chuck through-hole (mm)'], ['partDepth', 'Parting blade reach (mm)'], ['deadCentreRpm', 'Max rpm on dead centre']];
+$('machF').innerHTML = MF.map(([k, l]) => `<label>${esc(l)}<input type="number" data-m="${k}" value="${esc(S.machine[k])}"></label>`).join('') +
+  '<div class="w"><button class="btn ghost" type="button" id="mreset">Back to defaults</button></div>';
+const SF = [['drillChuck', 'Tailstock drill chuck (≤13 mm)'], ['centreDrills', 'Centre / spot drills'], ['drills', 'HSS twist drill set'], ['reamers', 'Reamers'], ['taps', 'Taps'], ['dies', 'Dies'], ['knurl', 'Knurling tool'], ['cnc', 'Makera Z1 desktop CNC (aluminium, brass, plastics, titanium – not steel)'], ['cnc4', 'Z1 4th-axis module']];
+$('shopF').innerHTML = SF.map(([k, l]) => `<label class="chk w"><input type="checkbox" data-s="${k}" ${S.shop[k] ? 'checked' : ''}>${esc(l)}</label>`).join('') +
+  `<label class="w">Drill sizes you have (e.g. 1-13/0.5, 6.8, 8.5)<input type="text" id="dsz" value="${esc(S.shop.drillSizes)}"></label>`;
+
+/* ---------- loading ---------- */
+function setStatus(t) { $('partSum').innerHTML = t; }
+const partKey = () => S.name + '|' + LP.fd(S.profile.L);
+function savePart() { if (!S.profile) return; store.set('part:' + partKey(), { specials: S.specials, sd: $('sd').value, sl: $('sl').value, mat: $('mat').value, done: [...S.done] }); }
+function loadProfile(profile, mesh, name, src) {
+  S.profile = profile; S.mesh = mesh; S.name = name; S.src = src; S.specials = {}; S.done.clear();
+  $('sd').value = ''; $('sl').value = '';
+  const saved = store.get('part:' + partKey(), null);
+  if (saved) { S.specials = saved.specials || {}; $('sd').value = saved.sd || ''; $('sl').value = saved.sl || ''; if (saved.mat) $('mat').value = saved.mat; (saved.done || []).forEach(d => S.done.add(d)); S.restored = true; } else S.restored = false;
+  run();
+}
+function loadDemo(k) {
+  const d = LP.DEMOS[k]; if (!d) return; const p = d.make(); S.demoKey = k;
+  loadProfile(p, LP.revolve(p, 72), d.name, 'example');
+  if (d.auto && S.plan && !S.restored) { for (const a of d.auto) { const f = S.plan.features.find(f => f.kind === a.kind && Math.abs(f.d - a.d) < 0.05); if (f) S.specials[f.key] = { type: a.type }; } run(); }
+}
+/* ---------- saved parts (kept in this browser / app) ---------- */
+const DB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => { try { const r = indexedDB.open('lathePlanner', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'name' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('files', mode), st = t.objectStore('files'); const r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); };
+  return { put: rec => tx('readwrite', st => st.put(rec)), get: name => tx('readonly', st => st.get(name)), all: () => tx('readonly', st => st.getAll()), del: name => tx('readwrite', st => st.delete(name)) };
+})();
+async function refreshRecent() {
+  let recs = []; try { recs = (await DB.all()) || []; } catch (e) { $('recentRow').hidden = true; return; }
+  recs.sort((x, y) => y.t - x.t);
+  $('recentRow').hidden = !recs.length;
+  $('recent').innerHTML = '<option value="">—</option>' + recs.map(r => `<option value="${esc(r.name)}" ${r.name === S.name && S.src !== 'example' ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+}
+async function loadFile(file) { const buf = await file.arrayBuffer(); return loadBytes(file.name, buf, true); }
+async function loadBytes(name, buf, save) {
+  const ext = name.split('.').pop().toLowerCase();
+  setStatus('Reading <b>' + esc(name) + '</b>…'); $('demo').value = ''; S.demoKey = null;
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    if (ext === 'stl') {
+      let pos = LP.parseSTL(buf); const k = +$('units').value || 1;
+      if (k !== 1) { pos = pos.map(v => v * k); }
+      S.rawPos = pos; analyseMesh(name);
+    } else if (ext === 'step' || ext === 'stp') {
+      const txt = new TextDecoder().decode(buf); const r = LP.parseSTEP(txt); S.rawPos = null;
+      loadProfile(r.profile, LP.revolve(r.profile, 72), name, 'STEP');
+      S.extraWarn = r.warnings; run();
+    } else throw new Error('Please choose a .step, .stp or .stl file.');
+    store.set('last', name);
+    if (save) { try { await DB.put({ name, data: buf, units: $('units').value, axis: $('axis').value, t: Date.now() }); } catch (e) {} }
+    else { try { const rec = await DB.get(name); if (rec) { rec.t = Date.now(); await DB.put(rec); } } catch (e) {} }
+    refreshRecent();
+  } catch (e) { setStatus('<span style="color:var(--err)">' + esc(e.message || e) + '</span>'); }
+}
+async function openSaved(name) {
+  let rec = null; try { rec = await DB.get(name); } catch (e) {}
+  if (!rec) return false;
+  if (rec.units) $('units').value = rec.units; if (rec.axis) $('axis').value = rec.axis;
+  await loadBytes(rec.name, rec.data, false); return true;
+}
+$('recent').addEventListener('change', e => { if (e.target.value) openSaved(e.target.value); });
+$('forget').addEventListener('click', async () => { const n = $('recent').value || (S.src !== 'example' ? S.name : ''); if (!n) return;
+  try { await DB.del(n); localStorage.removeItem('lathePlanner.part:' + n + '|' + LP.fd(S.profile ? S.profile.L : 0)); } catch (e) {}
+  if (store.get('last', '') === n) store.set('last', ''); refreshRecent(); });
+function analyseMesh(name) {
+  const pos = S.rawPos; if (!pos) return;
+  const ax = $('axis').value === 'auto' ? LP.detectAxis(pos) : +$('axis').value;
+  const fr = LP.toFrame(pos, ax); const p = LP.sliceProfile(fr.pos, fr.L);
+  S.extraWarn = []; S.axisUsed = 'XYZ'[ax];
+  loadProfile(p, fr.pos, name || S.name, 'STL');
+}
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+const drop = $('drop');
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('on'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('on'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadFile(f); });
+$('demo').addEventListener('change', e => { if (e.target.value) { loadDemo(e.target.value); $('recent').value = ''; } });
+$('axis').addEventListener('change', () => { if (S.rawPos) analyseMesh(); });
+$('units').addEventListener('change', () => { if (S.rawPos) setStatus('Units apply when you open the STL – please open it again.'); });
+['orient', 'tail', 'ctrok', 'sd', 'sl'].forEach(id => $(id).addEventListener('change', run));
+$('mat').addEventListener('change', () => { store.set('mat', $('mat').value); $('sd').value = ''; $('sl').value = ''; run(); });
+$('sugg').addEventListener('click', () => { $('sd').value = ''; $('sl').value = ''; run(); });
+$('machF').addEventListener('change', e => { const k = e.target.dataset.m; if (!k) return; const v = +e.target.value; if (v > 0) { S.machine[k] = v; store.set('machine', S.machine); run(); } });
+$('mreset').addEventListener('click', () => { S.machine = { ...LP.MACHINE }; store.set('machine', {}); document.querySelectorAll('[data-m]').forEach(i => i.value = S.machine[i.dataset.m]); run(); });
+$('shopF').addEventListener('change', e => { const k = e.target.dataset.s; if (k) S.shop[k] = e.target.checked; if (e.target.id === 'dsz') S.shop.drillSizes = e.target.value; store.set('shop', S.shop); run(); });
+
+/* ---------- planning ---------- */
+function run() {
+  if (!S.profile) return;
+  const cfg = { material: $('mat').value, stockD: +$('sd').value || 0, stockL: +$('sl').value || 0, orient: $('orient').value, tail: $('tail').value,
+    centreHoleOk: $('ctrok').checked, specials: S.specials, machine: S.machine, shop: S.shop };
+  let pl;
+  try { pl = LP.plan(S.profile, cfg); } catch (e) { console.error(e); setStatus('<span style="color:var(--err)">Couldn\'t plan this part: ' + esc(e.message) + '</span>'); return; }
+  S.plan = pl;
+  if (!$('sd').value) $('sd').placeholder = pl.stock.sugD; if (!$('sl').value) $('sl').placeholder = pl.stock.needL;
+  const fx = pl.fx;
+  setStatus(`<b>${esc(S.name)}</b> (${esc(S.src)}${S.axisUsed && S.src === 'STL' ? ', axis ' + S.axisUsed : ''})<br>Length <b class="num">${fd(pl.L)}</b> mm · largest Ø<b class="num">${fd(pl.maxD)}</b> · ${pl.features.length} features · ${pl.flipped ? 'right end of the model goes in the chuck first' : 'left end of the model goes in the chuck first'}`);
+  $('stockSum').innerHTML = `Suggested: <b class="num">Ø${pl.stock.sugD} × ${pl.stock.needL}</b> mm. Using Ø${fd(pl.stock.d)} × ${fd(pl.stock.L)}: <b>${fd(pl.stick1)}</b> mm sticks out of the jaws${pl.tail1 ? ', supported by the tailstock' : ''}.`;
+  renderWarnings(); renderFeatures(); renderPlan(); drawSection(); show3D(); savePart();
+}
+
+function renderWarnings() {
+  const pl = S.plan, W = [...pl.warnings, ...(S.extraWarn || []).map(m => ({ t: 'warn', m: 'From the file: ' + m }))];
+  if (pl.missing.length) W.push({ t: 'info', m: 'This part needs tools you haven\'t ticked as owned – see Recommended tools below.' });
+  $('warns').innerHTML = W.map(w => `<div class="wn ${w.t}" role="${w.t === 'err' ? 'alert' : 'status'}">${esc(w.m)}</div>`).join('');
+}
+
+const KIND = { dia: 'Diameter', bore: 'Bore', face: 'Shoulder', taper: 'Taper', chamfer: 'Chamfer', curve: 'Curved profile', groove: 'Groove', igroove: 'Internal groove', point: 'Drill point', socket: 'Socket' };
+function sizeOf(f) {
+  if (f.kind === 'dia' || f.kind === 'bore') return `Ø${fd(f.d)} × ${fd(f.z1 - f.z0)}`;
+  if (f.kind === 'groove' || f.kind === 'igroove') return `Ø${fd(f.d)} × ${fd(f.z1 - f.z0)} wide`;
+  if (f.kind === 'face') return `Ø${fd(Math.min(f.dL, f.dR))} → Ø${fd(Math.max(f.dL, f.dR))}`;
+  if (f.kind === 'chamfer' && f.side === 'in') return `Ø${fd(Math.max(f.d0, f.d1))} × ${Math.round(2 * f.ang)}° incl.`;
+  if (f.kind === 'chamfer') return `${fd(f.z1 - f.z0)} × ${Math.round(f.ang)}°`;
+  if (f.kind === 'taper') return `Ø${fd(f.d0)} → Ø${fd(f.d1)}, ${LP.f1(f.ang)}°`;
+  if (f.kind === 'curve') return `Ø${fd(f.d0)} → Ø${fd(f.d1)} over ${fd(f.z1 - f.z0)}`;
+  if (f.kind === 'point') return `${Math.round(f.ang * 2)}° cone`;
+  if (f.kind === 'socket') return `${f.shape} ${fd(f.af)} A/F × ${fd(f.z1 - f.z0)}`;
+  return '';
+}
+function renderFeatures() {
+  const pl = S.plan, L = pl.L;
+  $('ftab').tBodies[0].innerHTML = pl.features.map(f => {
+    const sp = S.specials[f.key] || {}; let sel = '';
+    if (f.kind === 'dia') sel = `<select data-k="${esc(f.key)}" aria-label="Special for ${f.id}"><option value="">Plain</option><option value="thread" ${sp.type === 'thread' ? 'selected' : ''}>Thread</option><option value="knurl" ${sp.type === 'knurl' ? 'selected' : ''}>Knurl</option></select>`;
+    if (f.kind === 'bore') sel = `<select data-k="${esc(f.key)}" aria-label="Special for ${f.id}"><option value="">Plain</option><option value="thread" ${sp.type === 'thread' ? 'selected' : ''}>Thread</option><option value="ream" ${sp.type === 'ream' ? 'selected' : ''}>Ream to size</option></select>`;
+    if (sp.type === 'thread') { const m = LP.metricFor(f.d, f.kind === 'bore'); sel += ` <label class="num" style="font-size:12px">P <input type="number" step="0.05" min="0.2" data-p="${esc(f.key)}" value="${esc(sp.pitch || (m ? m.P : 1))}"></label>${m ? ` <span class="hint">M${fd(m.D)}</span>` : ''}`; }
+    else if (f.hint) sel += ` <span class="hint">${esc(f.hint)}</span>`;
+    const pos = `${fd(L - f.z1)} – ${fd(L - f.z0)}`;
+    return `<tr data-f="${f.id}"><td><span class="bal">${f.id}</span></td><td>${KIND[f.kind] || f.kind}${f.side === 'in' && f.kind !== 'bore' && f.kind !== 'igroove' && f.kind !== 'point' && f.kind !== 'socket' ? ' (inside)' : ''}</td><td class="num">${esc(sizeOf(f))}</td><td class="num">${f.kind === 'face' ? fd(L - f.z0) : pos}</td><td><span class="spill s${f.setup}">${f.setup}</span></td><td>${sel}</td></tr>`;
+  }).join('') || '<tr><td colspan="6">No features yet.</td></tr>';
+}
+$('ftab').addEventListener('change', e => {
+  const k = e.target.dataset.k, p = e.target.dataset.p;
+  if (k) { if (e.target.value) S.specials[k] = { type: e.target.value }; else delete S.specials[k]; run(); }
+  if (p) { S.specials[p] = { ...(S.specials[p] || { type: 'thread' }), pitch: +e.target.value }; run(); }
+});
+$('ftab').addEventListener('mouseover', e => { const tr = e.target.closest('tr[data-f]'); hl(tr ? [tr.dataset.f] : []); });
+$('ftab').addEventListener('mouseleave', () => hl([]));
+
+const KINDS = { hold: 'setup', holder: 'setup', face: 'turn', rough: 'turn', finish: 'turn', taper: 'turn', back: 'turn', curve: 'turn', chamfer: 'turn', knurl: 'turn',
+  cdrill: 'hole', drill: 'hole', bore: 'hole', ream: 'hole', ichamfer: 'hole', igroove: 'hole', irelief: 'thread', tap: 'thread', die: 'thread', thread: 'thread', ithread: 'thread', relief: 'thread',
+  groove: 'cut', part: 'cut', saw: 'cut', tail: 'tail', untail: 'tail', cnc: 'cnc', odd: 'cnc', broach: 'hole', deburr: 'check' };
+const KLABEL = { setup: 'Setup', turn: 'Turning', hole: 'Holes', thread: 'Threading', cut: 'Grooving & cutting off', tail: 'Tailstock', cnc: 'Off the lathe', check: 'Check' };
+function renderPlan() {
+  const pl = S.plan; let h = `<ol class="prep" aria-label="Before you start">${pl.prep.map(p => `<li>${esc(p)}</li>`).join('')}</ol>`;
+  for (const s of pl.setups) {
+    h += `<div class="setup"><div class="setup-hd"><span class="sn">${s.n}</span><div><h3>${esc(s.title.replace(/^Setup \d+ – /, '').replace(/^./, c => c.toUpperCase()))}${s.tail ? '<span class="tagt">with tailstock</span>' : ''}</h3><p>${esc(s.hold)}</p></div></div><div class="ops">`;
+    for (const o of s.ops) {
+      const id = s.n + '-' + o.n + '-' + o.title, done = S.done.has(id);
+      const kind = KINDS[o.k] || 'turn', klabel = o.k === 'cnc' && o.tool ? o.tool.id : KLABEL[kind];
+      const chips = [o.tool ? `<span class="chip tool">${esc(o.tool.id)}${o.tool.ins ? ` <i>${esc(o.tool.ins)}</i>` : ''}</span>` : '',
+        o.rpm ? `<span class="chip big"><i>rpm</i>${o.rpm}</span>` : '', o.feed ? `<span class="chip"><i>feed</i>${esc(o.feed)}</span>` : '', o.depth ? `<span class="chip"><i>cut</i>${esc(o.depth)}</span>` : '',
+        o.feats.length ? `<span class="chip"><i>features</i>${o.feats.map(esc).join(' ')}</span>` : ''].join('');
+      h += `<div class="op${done ? ' done' : ''}" data-kind="${kind}" data-feats="${esc(o.feats.join(' '))}" data-id="${esc(id)}">
+        <div class="n"><span>${s.n}.${o.n}</span><input type="checkbox" aria-label="Mark ${esc(o.title)} done" ${done ? 'checked' : ''}></div>
+        <div><span class="kind">${esc(klabel)}</span><h4>${esc(o.title)}</h4><div class="chips">${chips}</div>
+        ${o.info.length ? `<dl>${o.info.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}
+        ${o.steps.length ? `<ol>${o.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+        ${o.warn.map(t => `<p class="wr">${esc(t)}</p>`).join('')}${o.tips.map(t => `<p class="tip">${esc(t)}</p>`).join('')}</div></div>`;
+    }
+    h += '</div></div>';
+  }
+  $('plan').innerHTML = h; progress(); renderTools();
+}
+function renderTools() {
+  const r = S.plan.recommend, li = x => `<li><b>${esc(x.tool)}</b><span>${esc(x.why)}${x.extra && x.extra.length ? ' ' + esc(x.extra.join(', ')) + ' isn\'t in 0.5 mm sets – buy it singly or get a 0.1 mm step set.' : ''}</span></li>`;
+  $('tools').innerHTML = `<div class="tcol"><h3>For this part</h3>${r.forPart.length ? `<ul>${r.forPart.map(li).join('')}</ul>` : '<p class="sum">Nothing extra – your kit covers this part.</p>'}</div>
+    <div class="tcol"><h3>Good next buys for your lathe</h3><ul>${r.general.map(li).join('')}</ul></div>`;
+}
+function progress() { const n = S.plan.setups.reduce((a, s) => a + s.ops.length, 0), d = Math.min(S.done.size, n);
+  $('progress').textContent = `${d} / ${n} done`; const b = $('pbar'); if (b) b.style.width = (n ? 100 * d / n : 0) + '%'; }
+$('plan').addEventListener('change', e => { const op = e.target.closest('.op'); if (!op) return; const id = op.dataset.id;
+  if (e.target.checked) S.done.add(id); else S.done.delete(id); op.classList.toggle('done', e.target.checked); progress(); savePart(); });
+$('plan').addEventListener('mouseover', e => { const op = e.target.closest('.op'); document.querySelectorAll('.op.hl').forEach(x => x !== op && x.classList.remove('hl'));
+  if (op) { op.classList.add('hl'); hl(op.dataset.feats ? op.dataset.feats.split(' ') : []); } });
+$('plan').addEventListener('mouseleave', () => { document.querySelectorAll('.op.hl').forEach(x => x.classList.remove('hl')); hl([]); });
+$('reset').addEventListener('click', () => { S.done.clear(); renderPlan(); savePart(); });
+$('copy').addEventListener('click', async () => {
+  const pl = S.plan; if (!pl) return; const out = [`LATHE PLAN – ${S.name}`, `${LP.MATERIALS[$('mat').value].name} · stock Ø${fd(pl.stock.d)} × ${fd(pl.stock.L)} mm · ${S.machine.name}`, ''];
+  out.push('Before you start:', ...pl.prep.map(p => ' - ' + p), '');
+  for (const w of pl.warnings) out.push('! ' + w.m);
+  for (const s of pl.setups) {
+    out.push('', s.title.toUpperCase(), s.hold);
+    for (const o of s.ops) {
+      out.push('', `${s.n}.${o.n} ${o.title}` + (o.tool ? ` – ${o.tool.id}` : '') + (o.rpm ? ` – ${o.rpm} rpm` : '') + (o.feed ? ` – feed ${o.feed}` : '') + (o.depth ? ` – cut ${o.depth}` : ''));
+      for (const [a, b] of o.info) out.push(`    ${a}: ${b}`);
+      o.steps.forEach((t, i) => out.push(`    ${i + 1}) ${t}`)); o.warn.forEach(t => out.push('    WATCH OUT: ' + t)); o.tips.forEach(t => out.push('    Tip: ' + t));
+    }
+  }
+  out.push('', 'RECOMMENDED TOOLS – FOR THIS PART', ...(pl.recommend.forPart.length ? pl.recommend.forPart.map(m => ` - ${m.tool}: ${m.why}`) : [' - nothing extra']), '', 'GOOD NEXT BUYS', ...pl.recommend.general.map(m => ` - ${m.tool}: ${m.why}`));
+  const btn = $('copy');
+  try { await navigator.clipboard.writeText(out.join('\n')); btn.textContent = 'Copied'; }
+  catch (e) { btn.textContent = 'Copy blocked'; const ta = document.createElement('textarea'); ta.value = out.join('\n'); ta.style.cssText = 'width:100%;height:240px;margin:10px 0'; $('plan').prepend(ta); ta.select(); }
+  setTimeout(() => btn.textContent = 'Copy as text', 1800);
+});
+
+/* ---------- section drawing ---------- */
+let hlIds = [];
+function hl(ids) { hlIds = ids; document.querySelectorAll('#ftab tr').forEach(tr => tr.classList.toggle('hl', ids.includes(tr.dataset.f))); drawSection(); }
+function drawSection() {
+  const svg = $('secsvg'), pl = S.plan; if (!pl) return;
+  const W = svg.clientWidth || 800, H = svg.clientHeight || 240, L = pl.L, st = pl.stock;
+  const p = pl.flipped ? LP.reverseProfile(S.profile) : S.profile;
+  const jaw = 18, padL = 34 + jaw, padR = 30, padY = 34;
+  const totalZ = pl.stick1 + 2; const sx = (W - padL - padR) / totalZ, sy = (H - 2 * padY - 20) / (st.d || pl.maxD);
+  const s = Math.min(sx, sy);
+  const partRight = pl.stick1 - 1 - pl.ctrAllow;   // from jaw face
+  const X = z => padL + (partRight - L + z) * s, cy = H / 2, Y = r => cy - r * s;
+  const loop = LP.loopOf(p);
+  const top = loop.map(([z, r]) => `${X(z).toFixed(1)},${Y(r).toFixed(1)}`).join(' ');
+  const bot = loop.map(([z, r]) => `${X(z).toFixed(1)},${(cy + r * s).toFixed(1)}`).join(' ');
+  const css = getComputedStyle(document.documentElement), c = n => css.getPropertyValue(n).trim();
+  let g = `<defs><pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--blue)" stroke-width="1" opacity=".45"/></pattern></defs>`;
+  // stock
+  const sx0 = padL - Math.min(8, st.grip) * s, sxe = padL + pl.stick1 * s;
+  g += `<rect x="${sx0}" y="${cy - st.d / 2 * s}" width="${sxe - sx0}" height="${st.d * s}" fill="none" stroke="var(--mute)" stroke-dasharray="5 4" stroke-width="1"/>`;
+  // jaws
+  const jh = Math.max(10, 0.22 * st.d * s);
+  g += `<rect x="${padL - jaw}" y="${cy - st.d / 2 * s - jh}" width="${jaw}" height="${jh}" fill="var(--ink)" opacity=".75"/><rect x="${padL - jaw}" y="${cy + st.d / 2 * s}" width="${jaw}" height="${jh}" fill="var(--ink)" opacity=".75"/>`;
+  g += `<text x="${padL - jaw / 2}" y="${cy + st.d / 2 * s + jh + 14}" font-size="11" text-anchor="middle" fill="var(--mute)">jaws</text>`;
+  // centre line
+  g += `<line x1="${padL - jaw - 6}" x2="${W - 6}" y1="${cy}" y2="${cy}" stroke="var(--mute)" stroke-dasharray="14 3 3 3" stroke-width="1"/>`;
+  // highlight bands
+  for (const id of hlIds) { const f = pl.features.find(f => f.id === id); if (!f) continue; const x0 = X(f.z0), x1 = Math.max(X(f.z1), x0 + 3);
+    g += `<rect x="${x0 - 1.5}" y="${padY - 18}" width="${x1 - x0 + 3}" height="${H - 2 * padY + 36}" fill="var(--acc)" opacity=".16"/>`; }
+  // part section (fill hatch, outline)
+  g += `<polygon points="${top}" fill="url(#hx)" stroke="var(--blue)" stroke-width="1.6" stroke-linejoin="round"/><polygon points="${bot}" fill="url(#hx)" stroke="var(--blue)" stroke-width="1.6" stroke-linejoin="round"/>`;
+  // parting line
+  const xp = X(0) - (pl.canPart ? 0.5 * s : 0);
+  g += `<line x1="${xp}" x2="${xp}" y1="${cy - st.d / 2 * s - 6}" y2="${cy + st.d / 2 * s + 6}" stroke="var(--acc)" stroke-width="2"/>`;
+  g += `<text x="${xp - 4}" y="${cy + st.d / 2 * s + 18}" font-size="11" text-anchor="end" fill="var(--acc)">${pl.canPart ? 'part off' : 'saw'}</text>`;
+  // tailstock centre
+  if (pl.tail1) { const xr = X(L) + pl.ctrAllow * s; g += `<polygon points="${xr},${cy} ${xr + 16},${cy - 9} ${xr + 16},${cy + 9}" fill="var(--mute)"/>`; }
+  // overall length
+  const yd = cy + st.d / 2 * s + 26;
+  if (yd < H - 4) g += `<line x1="${X(0)}" x2="${X(L)}" y1="${yd}" y2="${yd}" stroke="var(--ink)" marker-start="url(#ar)" stroke-width="1"/><text x="${(X(0) + X(L)) / 2}" y="${yd - 4}" font-size="12" text-anchor="middle" fill="var(--ink)" class="num">${fd(L)}</text>`;
+  // balloons
+  let lastX = -99, row = 0;
+  const fs = pl.features.filter(f => f.side === 'out' || f.kind === 'bore').slice().sort((a, b) => (a.z0 + a.z1) - (b.z0 + b.z1));
+  for (const f of fs) {
+    const zm = (f.z0 + f.z1) / 2, x = X(zm);
+    const r = f.side === 'out' ? (f.kind === 'face' ? Math.max(f.dL, f.dR) / 2 : (f.d || Math.max(f.d0 || 0, f.d1 || 0)) / 2) : f.d / 2;
+    row = x - lastX < 26 ? (row + 1) % 2 : 0; lastX = x;
+    const by = f.side === 'out' ? padY - 14 - row * 0 + (row ? 14 : 0) - 6 : cy + 0;
+    const yb = f.side === 'out' ? Math.max(14, Y(r) - 24 - row * 22) : cy - (f.d / 2) * s + 14;
+    const on = hlIds.includes(f.id);
+    if (f.side === 'out') g += `<line x1="${x}" y1="${yb + 10}" x2="${x}" y2="${Y(r) - 1}" stroke="var(--blue)" stroke-width=".8"/>`;
+    g += `<g><circle cx="${x}" cy="${yb}" r="10.5" fill="${on ? 'var(--acc)' : 'var(--bg)'}" stroke="${on ? 'var(--acc)' : 'var(--blue)'}" stroke-width="1.4"/><text x="${x}" y="${yb + 4}" font-size="10.5" font-weight="600" text-anchor="middle" fill="${on ? 'var(--bg)' : 'var(--blue)'}">${f.id}</text></g>`;
+  }
+  g += `<text x="${W - 8}" y="16" font-size="11" text-anchor="end" fill="var(--mute)">tailstock end →</text><text x="8" y="16" font-size="11" fill="var(--mute)">← chuck</text>`;
+  svg.innerHTML = g;
+}
+const ro = new ResizeObserver(() => drawSection()); ro.observe($('sec'));
+
+/* ---------- 3D ---------- */
+const MATCOL = { ti: 0x9a9ea3, alu: 0xc9d1d9, fcs: 0x8a96a3, mild: 0x7f8b96, brass: 0xd4a94a, bronze: 0xb07a3c, ss: 0xb8c0c8, acetal: 0xf2f0ea, nylon: 0xece6d6 };
+function setView(n) { S.view = n; $('vs1').setAttribute('aria-pressed', n === 1); $('vs2').setAttribute('aria-pressed', n === 2); $('viewTitle').textContent = `Setup ${n} in the chuck`; show3D(true); }
+$('vs1').addEventListener('click', () => setView(1)); $('vs2').addEventListener('click', () => setView(2));
+$('fit').addEventListener('click', () => show3D(true));
+let lastKey = '';
+function show3D(refit) {
+  const pl = S.plan; if (!pl || !window.View3D) return;
+  const L = pl.L, JF = S.machine.jawDepth, mat = $('mat').value;
+  let d;
+  if (S.view === 1) {
+    const stockRight = JF + pl.stick1, partRight = stockRight - 1 - pl.ctrAllow;
+    d = { mirror: pl.flipped, offset: partRight - L, gripD: pl.stock.d, stock: { d: pl.stock.d, x0: stockRight - pl.stock.L, x1: stockRight }, tail: pl.tail1 ? partRight + pl.ctrAllow : null, partLine: pl.canPart ? partRight - L - 0.5 : null };
+  } else {
+    const g = pl.gripF, gl = g ? Math.min(JF, g.z1 - g.z0) : 10, zs = g ? L - g.z1 : 0;
+    d = { mirror: !pl.flipped, offset: JF - (zs + gl), gripD: g ? g.d : pl.maxD, stock: null, tail: pl.tail2 ? JF - (zs + gl) + L : null, partLine: null };
+    if (pl.threadHold) {  // part screwed into a tapped holder; holder gripped in the jaws
+      const th = pl.threadHold, hd = Math.max(th.D + 8, 20), face = JF + 12;   // holder face 12 mm proud of the jaws
+      const shoulderS2 = L - th.z0;                                           // thread's shoulder end in setup-2 frame
+      d.offset = face - shoulderS2; d.gripD = hd;
+      d.holder = { x0: JF - 18, x1: face, d: hd, bore: th.D };
+    }
+  }
+  const key = S.name + S.view + pl.flipped + (refit ? Math.random() : '');
+  View3D.show({ ...d, pos: S.mesh, L, jawFront: JF, color: MATCOL[mat] || 0xc0c8d0, refit: key !== lastKey });
+  lastKey = S.name + S.view + pl.flipped;
+}
+window.addEventListener('view3d-ready', () => { const m = $('v3msg'); if (m) m.remove(); show3D(true); });
+window.addEventListener('view3d-failed', () => { const m = $('v3msg'); if (m) m.textContent = 'Your browser couldn\'t start the 3D view (WebGL is switched off). The drawing and plan below still work.'; });
+
+window.LPApp = { state: S, matName: () => LP.MATERIALS[$('mat').value].name,
+  kind: f => (KIND[f.kind] || f.kind) + (f.side === 'in' && !['bore', 'igroove', 'point', 'socket'].includes(f.kind) ? ' (inside)' : ''), sizeOf };
+/* ---------- start ---------- */
+(async () => {
+  const last = store.get('last', '');
+  if (!(last && await openSaved(last))) { $('demo').value = 'spindle'; loadDemo('spindle'); }
+  refreshRecent();
+})();
+}
+
+</script>
+<script>
+/* Built-in WebGL viewer: no libraries, works offline. Same API as before: View3D.show(d). */
+(function () {
+'use strict';
+const host = document.getElementById('v3d');
+if (!host) return;
+const cv = document.createElement('canvas');
+cv.setAttribute('aria-label', '3D view of the chuck, stock and part');
+host.prepend(cv);
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false });
+if (!gl) { window.dispatchEvent(new Event('view3d-failed')); return; }
+gl.getExtension('OES_element_index_uint');
+
+/* ---------- shaders ---------- */
+const vs = `attribute vec3 p;attribute vec3 n;uniform mat4 mvp;varying vec3 vn;varying vec3 vp;
+void main(){vn=n;vp=p;gl_Position=mvp*vec4(p,1.0);}`;
+const fs = `precision mediump float;varying vec3 vn;varying vec3 vp;uniform vec3 col;uniform float alpha;uniform vec3 eye;uniform float metal;
+void main(){vec3 N=normalize(vn);vec3 V=normalize(eye-vp);if(dot(N,V)<0.0)N=-N;
+vec3 L1=normalize(vec3(0.35,0.8,0.55));vec3 L2=normalize(vec3(-0.6,-0.2,-0.5));
+float d=max(dot(N,L1),0.0)*0.75+max(dot(N,L2),0.0)*0.22;float hemi=0.5+0.5*N.y;
+vec3 H=normalize(L1+V);float s=pow(max(dot(N,H),0.0),mix(12.0,60.0,metal))*mix(0.15,0.7,metal);
+vec3 c=col*(0.28+0.22*hemi+d)+vec3(s);gl_FragColor=vec4(c,alpha);}`;
+function sh(t, src) { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+const A = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n') };
+const U = { mvp: gl.getUniformLocation(prog, 'mvp'), col: gl.getUniformLocation(prog, 'col'), alpha: gl.getUniformLocation(prog, 'alpha'), eye: gl.getUniformLocation(prog, 'eye'), metal: gl.getUniformLocation(prog, 'metal') };
+
+/* ---------- maths ---------- */
+const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2), r = 1 / (n - f); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * r, -1, 0, 0, 2 * f * n * r, 0]; };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function lookAt(e, c, up) { const z = norm(sub(e, c)), x = norm(cross(up, z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+function mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+
+/* ---------- geometry builders (triangles: positions + normals) ---------- */
+function G() { return { p: [], n: [] }; }
+function tri(g, a, b, c, na, nb, nc) { g.p.push(...a, ...b, ...c); if (!na) { const f = norm(cross(sub(b, a), sub(c, a))); na = nb = nc = f; } g.n.push(...na, ...nb, ...nc); }
+function quad(g, a, b, c, d, na, nb, nc, nd) { tri(g, a, b, c, na, nb, nc); tri(g, a, c, d, na, nc, nd); }
+// solid of revolution about X from a (x, r) polyline, smooth sides, flat caps
+function lathe(g, pts, seg = 64) {
+  for (let j = 0; j + 1 < pts.length; j++) {
+    const [xa, ra] = pts[j], [xb, rb] = pts[j + 1]; const dx = xb - xa, dr = rb - ra, l = Math.hypot(dx, dr) || 1; const nx = -dr / l, nr = dx / l;
+    for (let k = 0; k < seg; k++) { const t0 = k / seg * 2 * Math.PI, t1 = (k + 1) / seg * 2 * Math.PI, c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      quad(g, [xa, ra * c0, ra * s0], [xb, rb * c0, rb * s0], [xb, rb * c1, rb * s1], [xa, ra * c1, ra * s1], [nx, nr * c0, nr * s0], [nx, nr * c0, nr * s0], [nx, nr * c1, nr * s1], [nx, nr * c1, nr * s1]); }
+  }
+}
+const cyl = (g, r, x0, len, seg) => lathe(g, [[x0, 0], [x0, r], [x0 + len, r], [x0 + len, 0]], seg);
+function box(g, cx, cy, cz, sx, sy, sz, rot = 0) {
+  const c = Math.cos(rot), s = Math.sin(rot), P = (x, y, z) => [cx + x, (cy + y) * c - (cz + z) * s, (cy + y) * s + (cz + z) * c];
+  const h = [sx / 2, sy / 2, sz / 2], v = [];
+  for (let i = 0; i < 8; i++) v.push(P(i & 1 ? h[0] : -h[0], i & 2 ? h[1] : -h[1], i & 4 ? h[2] : -h[2]));
+  [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]].forEach(f => quad(g, v[f[0]], v[f[1]], v[f[2]], v[f[3]]));
+}
+function torusX(g, R, r, x, seg = 64, sseg = 10) {
+  for (let i = 0; i < seg; i++) for (let j = 0; j < sseg; j++) {
+    const P = (a, b) => { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return [[x + r * sb, (R + r * cb) * ca, (R + r * cb) * sa], [sb, cb * ca, cb * sa]]; };
+    const a0 = i / seg * 2 * Math.PI, a1 = (i + 1) / seg * 2 * Math.PI, b0 = j / sseg * 2 * Math.PI, b1 = (j + 1) / sseg * 2 * Math.PI;
+    const [p00, n00] = P(a0, b0), [p10, n10] = P(a1, b0), [p11, n11] = P(a1, b1), [p01, n01] = P(a0, b1);
+    quad(g, p00, p10, p11, p01, n00, n10, n11, n01);
+  }
+}
+// smooth normals with a crease angle, for imported meshes
+function meshNormals(pos) {
+  const n = pos.length / 9, fn = new Float32Array(n * 3), key = new Map(), q = v => Math.round(v * 1000);
+  for (let t = 0; t < n; t++) { const o = t * 9; const a = [pos[o], pos[o + 1], pos[o + 2]], b = [pos[o + 3], pos[o + 4], pos[o + 5]], c = [pos[o + 6], pos[o + 7], pos[o + 8]];
+    const f = norm(cross(sub(b, a), sub(c, a))); fn.set(f, t * 3);
+    for (let v = 0; v < 3; v++) { const k = q(pos[o + v * 3]) + ',' + q(pos[o + v * 3 + 1]) + ',' + q(pos[o + v * 3 + 2]); let l = key.get(k); if (!l) key.set(k, l = []); l.push(t); } }
+  const out = new Float32Array(pos.length), cosC = Math.cos(35 * Math.PI / 180);
+  for (let t = 0; t < n; t++) { const f = [fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]], o = t * 9;
+    for (let v = 0; v < 3; v++) { const k = q(pos[o + v * 3]) + ',' + q(pos[o + v * 3 + 1]) + ',' + q(pos[o + v * 3 + 2]); let s = [0, 0, 0];
+      for (const u of key.get(k)) { const g = [fn[u * 3], fn[u * 3 + 1], fn[u * 3 + 2]]; if (dot(g, f) >= cosC) { s[0] += g[0]; s[1] += g[1]; s[2] += g[2]; } }
+      out.set(norm(s), o + v * 3); } }
+  return out;
+}
+
+/* ---------- scene ---------- */
+let objs = [];
+function upload(p, n, color, opt = {}) {
+  const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, p instanceof Float32Array ? p : new Float32Array(p), gl.STATIC_DRAW);
+  const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, n instanceof Float32Array ? n : new Float32Array(n), gl.STATIC_DRAW);
+  objs.push({ pb, nb, count: p.length / 3, col: color, alpha: opt.alpha || 1, metal: opt.metal == null ? 0.6 : opt.metal });
+}
+function addG(g, color, opt) { upload(g.p, g.n, color, opt); }
+const hex = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255];
+function clear() { for (const o of objs) { gl.deleteBuffer(o.pb); gl.deleteBuffer(o.nb); } objs = []; }
+
+const cam = { yaw: 0.42, pitch: 0.32, dist: 400, tx: 0, ty: 0, tz: 0, fov: 35 * Math.PI / 180 };
+let bounds = { x0: -70, x1: 100 };
+function build(d) {
+  clear();
+  const gR = d.gripD / 2, JF = d.jawFront, dark = hex(0x3a4148), jaw = hex(0x59626a), bed = hex(0x5c6f60);
+  const body = G(); cyl(body, 62.5, -48, 48, 72); cyl(body, 50, -66, 18, 72); addG(body, dark, { metal: 0.4 });
+  const jg = G();
+  for (let k = 0; k < 3; k++) { const a = k * 2 * Math.PI / 3 + Math.PI / 2, top = Math.max(6, 58 - gR - 22);
+    box(jg, JF / 2, gR + 5, 0, JF, 10, 14, a); box(jg, JF * 0.275, gR + 16, 0, JF * 0.55, 12, 14, a); box(jg, 3.5, gR + 22 + top / 2, 0, 7, top, 14, a); }
+  addG(jg, jaw, { metal: 0.6 });
+  if (d.holder) { const h = G(); lathe(h, [[d.holder.x0, 0], [d.holder.x0, d.holder.d / 2], [d.holder.x1, d.holder.d / 2], [d.holder.x1, d.holder.bore / 2], [d.holder.x0 + 1, d.holder.bore / 2]], 72); addG(h, hex(0xa9b4bf), { metal: 0.7 }); }
+  // part
+  const pos = new Float32Array(d.pos.length);
+  for (let i = 0; i < pos.length; i += 3) { pos[i] = (d.mirror ? d.L - d.pos[i] : d.pos[i]) + d.offset; pos[i + 1] = d.pos[i + 1]; pos[i + 2] = d.pos[i + 2]; }
+  const plastic = d.color > 0xe00000;
+  upload(pos, meshNormals(pos), hex(d.color), { metal: plastic ? 0.05 : 0.85 });
+  let xmax = d.offset + d.L;
+  if (d.partLine != null) { const t = G(); torusX(t, (d.stock ? d.stock.d : d.gripD) / 2 + 0.7, 0.6, d.partLine); addG(t, hex(0xff6a1f), { metal: 0 }); }
+  if (d.tail != null) {
+    const t = G(); lathe(t, [[d.tail, 0], [d.tail + 16, 9], [d.tail + 16, 0]], 48); addG(t, hex(0xb9c0c6), { metal: 0.9 });
+    const q = G(); cyl(q, 9, d.tail + 16, 22, 48); cyl(q, 16, d.tail + 38, 50, 48); box(q, d.tail + 143, -40, 0, 110, 70, 60); addG(q, dark, { metal: 0.4 });
+    xmax = d.tail + 200;
+  }
+  const bx0 = -90, bx1 = Math.max(xmax + 40, 220); const b = G(); box(b, (bx0 + bx1) / 2, -118, 0, bx1 - bx0, 26, 150); addG(b, bed, { metal: 0.15 });
+  // stock last: transparent
+  if (d.stock) { const s = d.stock, g = G(); cyl(g, s.d / 2, s.x0, s.x1 - s.x0, 72); addG(g, hex(0x9fb4c7), { alpha: 0.22, metal: 0.2 }); xmax = Math.max(xmax, s.x1); }
+  bounds = { x0: -70, x1: Math.max(xmax, d.offset + d.L + 10) };
+}
+function fit() { const span = Math.max(bounds.x1 - bounds.x0, 170); cam.tx = Math.max((bounds.x0 + bounds.x1) / 2, 25); cam.ty = -15; cam.tz = 0; cam.yaw = 0.42; cam.pitch = 0.32;
+  const asp = cv.clientWidth / Math.max(cv.clientHeight, 1); cam.dist = span * 0.55 / Math.tan(cam.fov / 2) / Math.min(Math.max(asp, 0.8), 1.6) + 150; }
+
+/* ---------- render ---------- */
+let dirty = true;
+function draw() {
+  dirty = false;
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+  const mvp = mul(persp(cam.fov, w / Math.max(h, 1), Math.max(1, cam.dist / 200), cam.dist * 20), lookAt(eye, [cam.tx, cam.ty, cam.tz], [0, 1, 0]));
+  gl.uniformMatrix4fv(U.mvp, false, new Float32Array(mvp)); gl.uniform3fv(U.eye, eye);
+  for (const pass of [0, 1]) for (const o of objs) {
+    if ((o.alpha < 1) !== (pass === 1)) continue;
+    gl.depthMask(o.alpha >= 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, o.pb); gl.enableVertexAttribArray(A.p); gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, o.nb); gl.enableVertexAttribArray(A.n); gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, 0, 0);
+    gl.uniform3fv(U.col, o.col); gl.uniform1f(U.alpha, o.alpha); gl.uniform1f(U.metal, o.metal);
+    gl.drawArrays(gl.TRIANGLES, 0, o.count);
+  }
+  gl.depthMask(true);
+}
+(function loop() { if (dirty) draw(); requestAnimationFrame(loop); })();
+new ResizeObserver(() => { dirty = true; }).observe(host);
+
+/* ---------- controls: drag = orbit, right/shift-drag = pan, wheel/pinch = zoom ---------- */
+const ptrs = new Map(); let last = null, pinch = 0;
+cv.style.touchAction = 'none';
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); last = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.dist = Math.max(30, Math.min(3000, cam.dist * pinch / d)); pinch = d; dirty = true; return; }
+  const dx = e.clientX - last.x, dy = e.clientY - last.y; last.x = e.clientX; last.y = e.clientY;
+  if (last.pan) { const k = cam.dist / cv.clientHeight * 0.75; cam.tx -= (dx * Math.cos(cam.yaw)) * k; cam.tz += (dx * Math.sin(cam.yaw)) * k; cam.ty += dy * k; }
+  else { cam.yaw -= dx * 0.008; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + dy * 0.008)); }
+  dirty = true; });
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(30, Math.min(3000, cam.dist * Math.exp(e.deltaY * 0.0012))); dirty = true; }, { passive: false });
+
+window.View3D = { show(d) { build(d); if (d.refit) fit(); dirty = true; } };
+window.dispatchEvent(new Event('view3d-ready'));
+})();
+
+</script>
+<script>
+/* MiniPDF – a tiny A4 PDF writer (Helvetica, lines, boxes, polygons). No libraries, works offline.
+   Coordinates are in points from the TOP-LEFT of the page. */
+(function (G) {
+'use strict';
+// Helvetica / Helvetica-Bold advance widths (1/1000 em) for ASCII 32..126
+const WR = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const WB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+const EXTRA = { 0xD8: [778, 778], 0xB0: [400, 400], 0xD7: [584, 584], 0x96: [556, 556], 0x97: [1000, 1000], 0xB7: [278, 278], 0x92: [222, 278], 0x91: [222, 278], 0x93: [333, 500], 0x94: [333, 500], 0x95: [350, 350], 0x85: [1000, 1000], 0xB1: [584, 584], 0xB2: [333, 333], 0xB3: [333, 333], 0xBD: [834, 834] };
+const MAP = { '–': 0x96, '—': 0x97, '’': 0x92, '‘': 0x91, '“': 0x93, '”': 0x94, '•': 0x95, '…': 0x85 };
+const SUBS = { '→': '->', '←': '<-', '≤': '<=', '≥': '>=', '⚠': '!', '≈': '~', '✓': 'v', '·': '·', ' ': ' ' };
+// unicode string -> array of WinAnsi codes
+function enc(str) {
+  const out = [];
+  for (const ch of String(str)) {
+    if (SUBS[ch] && SUBS[ch].length > 1) { for (const c of SUBS[ch]) out.push(c.charCodeAt(0)); continue; }
+    const c = (SUBS[ch] || ch).charCodeAt(0);
+    if (MAP[ch]) out.push(MAP[ch]); else if (c >= 32 && c < 127) out.push(c); else if (c >= 160 && c < 256) out.push(c); else out.push(63);
+  }
+  return out;
+}
+function width(str, size, bold) {
+  let w = 0;
+  for (const c of enc(str)) w += c >= 32 && c <= 126 ? (bold ? WB : WR)[c - 32] : (EXTRA[c] ? EXTRA[c][bold ? 1 : 0] : 556);
+  return w * size / 1000;
+}
+const esc = codes => codes.map(c => c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c) : c < 32 || c > 126 ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c)).join('');
+const rgb = c => { if (!c) return [0, 0, 0]; if (Array.isArray(c)) return c; const n = parseInt(c.replace('#', ''), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+const n2 = v => (Math.round(v * 100) / 100).toString();
+
+class MiniPDF {
+  constructor() { this.W = 595.28; this.H = 841.89; this.pages = []; this.cur = null; }
+  page() { this.cur = []; this.pages.push(this.cur); return this; }
+  _y(y) { return this.H - y; }
+  text(x, y, str, o = {}) {
+    const size = o.size || 10, f = o.font === 'B' ? 'F2' : o.font === 'I' ? 'F3' : 'F1', [r, g, b] = rgb(o.color);
+    let xx = x; if (o.align === 'right') xx = x - width(str, size, o.font === 'B'); else if (o.align === 'center') xx = x - width(str, size, o.font === 'B') / 2;
+    this.cur.push(`BT /${f} ${size} Tf ${n2(r)} ${n2(g)} ${n2(b)} rg ${n2(xx)} ${n2(this._y(y))} Td (${esc(enc(str))}) Tj ET`);
+    return this;
+  }
+  width(str, size = 10, font) { return width(str, size, font === 'B'); }
+  wrap(str, maxW, size = 10, font) {
+    const lines = []; for (const para of String(str).split('\n')) {
+      let line = ''; for (const word of para.split(/\s+/)) { if (!word) continue;
+        const t = line ? line + ' ' + word : word;
+        if (width(t, size, font === 'B') <= maxW || !line) line = t; else { lines.push(line); line = word; } }
+      lines.push(line); }
+    return lines;
+  }
+  _style(o) {
+    const s = []; const [r, g, b] = rgb(o.stroke || o.color || '#000');
+    s.push(`${n2(o.w || 0.6)} w ${n2(r)} ${n2(g)} ${n2(b)} RG`);
+    if (o.fill) { const [fr, fg, fb] = rgb(o.fill); s.push(`${n2(fr)} ${n2(fg)} ${n2(fb)} rg`); }
+    s.push(o.dash ? `[${o.dash.join(' ')}] 0 d` : '[] 0 d');
+    return s.join(' ');
+  }
+  _paint(o) { return o.fill && o.stroke !== false ? 'B' : o.fill ? 'f' : 'S'; }
+  line(x1, y1, x2, y2, o = {}) { this.cur.push(`q ${this._style(o)} ${n2(x1)} ${n2(this._y(y1))} m ${n2(x2)} ${n2(this._y(y2))} l S Q`); return this; }
+  rect(x, y, w, h, o = {}) { this.cur.push(`q ${this._style(o)} ${n2(x)} ${n2(this._y(y + h))} ${n2(w)} ${n2(h)} re ${this._paint(o)} Q`); return this; }
+  poly(pts, o = {}) { if (pts.length < 2) return this;
+    this.cur.push(`q ${this._style(o)} ${pts.map((p, i) => `${n2(p[0])} ${n2(this._y(p[1]))} ${i ? 'l' : 'm'}`).join(' ')}${o.close === false ? '' : ' h'} ${this._paint(o)} Q`); return this; }
+  circle(cx, cy, r, o = {}) { const k = 0.5523 * r, y = this._y(cy);
+    this.cur.push(`q ${this._style(o)} ${n2(cx + r)} ${n2(y)} m ${n2(cx + r)} ${n2(y + k)} ${n2(cx + k)} ${n2(y + r)} ${n2(cx)} ${n2(y + r)} c ${n2(cx - k)} ${n2(y + r)} ${n2(cx - r)} ${n2(y + k)} ${n2(cx - r)} ${n2(y)} c ${n2(cx - r)} ${n2(y - k)} ${n2(cx - k)} ${n2(y - r)} ${n2(cx)} ${n2(y - r)} c ${n2(cx + k)} ${n2(y - r)} ${n2(cx + r)} ${n2(y - k)} ${n2(cx + r)} ${n2(y)} c h ${this._paint(o)} Q`); return this; }
+  bytes(title) {
+    const objs = [], add = s => { objs.push(s); return objs.length; };
+    const fonts = ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique'].map(f => add(`<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`));
+    const pagesId = objs.length + 1; objs.push(null);
+    const kids = [];
+    for (const pg of this.pages) {
+      const content = pg.join('\n');
+      const cid = add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(this.W)} ${n2(this.H)}] /Resources << /Font << /F1 ${fonts[0]} 0 R /F2 ${fonts[1]} 0 R /F3 ${fonts[2]} 0 R >> >> /Contents ${cid} 0 R >>`));
+    }
+    objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+    const info = add(`<< /Title (${esc(enc(title || 'Setup sheet'))}) /Producer (Lathe Operation Planner) >>`);
+    const cat = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+    let out = '%PDF-1.4\n%âãÏÓ\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += `trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const b = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) b[i] = out.charCodeAt(i) & 255; return b;
+  }
+}
+G.MiniPDF = MiniPDF;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Setup sheet: preview, Save as PDF, Print. Uses LP (core), LPApp (app state) and MiniPDF. */
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fd = v => LP.fd(v);
+const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const safeName = s => String(s || 'part').replace(/\.(stl|step|stp)$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'part';
+
+function data() {
+  const A = window.LPApp, S = A.state, pl = S.plan;
+  return { A, S, pl, name: S.name, mat: A.matName(), machine: S.machine, date: today(), specials: S.specials };
+}
+function specText(d, f) {
+  const sp = d.specials[f.key]; if (!sp) return '';
+  if (sp.type === 'thread') { const m = LP.metricFor(f.d, f.kind === 'bore'); return `Thread M${fd(m ? m.D : f.d)}×${fd(sp.pitch || (m ? m.P : 1))}`; }
+  return sp.type === 'knurl' ? 'Knurl' : sp.type === 'ream' ? 'Ream' : sp.type;
+}
+function facts(d) {
+  const pl = d.pl;
+  return [['Part length', fd(pl.L) + ' mm'], ['Largest Ø', fd(pl.maxD) + ' mm'], ['Stock', `Ø${fd(pl.stock.d)} × ${fd(pl.stock.L)} mm`],
+    ['Stick-out (Setup 1)', fd(pl.stick1) + ' mm'], ['Tailstock', pl.tail1 || pl.tail2 ? 'Yes – dead centre' : 'Not needed'], ['Cut off by', pl.canPart ? 'Parting' : 'Part in + saw']];
+}
+function opLines(o) {
+  const chips = [o.tool ? `${o.tool.id}${o.tool.ins ? ' (' + o.tool.ins + ')' : ''}` : '', o.rpm ? `${o.rpm} rpm` : '', o.feed ? `feed ${o.feed}` : '', o.depth ? `cut ${o.depth}` : '', o.feats.length ? `features ${o.feats.join(' ')}` : ''].filter(Boolean).join('  ·  ');
+  return { chips, info: o.info, steps: o.steps, warn: o.warn, tips: o.tips };
+}
+
+/* ======================= PDF ======================= */
+function buildPDF() {
+  const d = data(), pl = d.pl, doc = new MiniPDF();
+  const L = 40, R = 555, W = R - L, TOP = 58, BOT = 792;
+  const INK = '#17212b', MUTE = '#5b6873', BLUE = '#1d5fa6', ACC = '#d9480f', ERR = '#b42318', LINE = '#c9d0d6';
+  let y = 0;
+  const newPage = () => { doc.page(); y = TOP;
+    doc.text(L, 32, 'LATHE SETUP SHEET', { size: 8, font: 'B', color: MUTE });
+    doc.text(R, 32, `${d.name}  ·  ${d.mat}`, { size: 8, color: MUTE, align: 'right' });
+    doc.line(L, 38, R, 38, { stroke: LINE, w: 0.5 }); };
+  const ensure = h => { if (y + h > BOT) newPage(); };
+  const para = (text, o = {}) => { const size = o.size || 9.5, lh = size * 1.32, x = L + (o.indent || 0), lines = doc.wrap(text, W - (o.indent || 0) - (o.right || 0), size, o.font);
+    for (let i = 0; i < lines.length; i++) { ensure(lh); doc.text(x + (i && o.hang ? o.hang : 0), y + size, lines[i], { size, font: o.font, color: o.color }); y += lh; } return lines.length * lh; };
+  const measure = (text, size, maxW, font) => doc.wrap(text, maxW, size, font).length * size * 1.32;
+  const heading = t => { ensure(40); y += 8; doc.text(L, y + 12, t, { size: 12, font: 'B', color: INK }); y += 18; doc.line(L, y, R, y, { stroke: INK, w: 1 }); y += 8; };
+
+  newPage();
+  // title block
+  doc.text(L, y + 18, d.name, { size: 20, font: 'B', color: INK }); y += 28;
+  doc.text(L, y + 10, `${d.mat}  ·  ${d.machine.name}  ·  ${d.date}`, { size: 9.5, color: MUTE }); y += 20;
+  const F = facts(d), cw = W / 3;
+  F.forEach(([k, v], i) => { const cx = L + (i % 3) * cw, cy = y + Math.floor(i / 3) * 30;
+    doc.rect(cx, cy, cw - 6, 26, { stroke: LINE, w: 0.5 }); doc.text(cx + 6, cy + 10, k, { size: 7.5, color: MUTE }); doc.text(cx + 6, cy + 21, v, { size: 10, font: 'B', color: INK }); });
+  y += 66;
+  // drawing
+  drawPDFSection(doc, d, L, y, W, 150, { INK, MUTE, BLUE, ACC, LINE }); y += 158;
+  // warnings
+  const warns = pl.warnings.filter(w => w.t !== 'info' || /saw|relief|Parting/.test(w.m));
+  if (warns.length) { const h = warns.reduce((s, w) => s + measure('• ' + w.m, 9, W - 16), 0) + 12; ensure(h);
+    doc.rect(L, y, W, h, { stroke: '#e0b84c', fill: '#fff7e0', w: 0.6 }); y += 7;
+    for (const w of warns) para('• ' + w.m, { size: 9, indent: 8, right: 8, color: w.t === 'err' ? ERR : INK }); y += 8; }
+  // features
+  heading('Features');
+  const cols = [[L, 26, '#'], [L + 26, 96, 'Feature'], [L + 122, 150, 'Size'], [L + 272, 100, 'From right end'], [L + 372, 40, 'Setup'], [L + 412, W - 412, 'Special']];
+  ensure(16); cols.forEach(([x, , t]) => doc.text(x + 2, y + 9, t, { size: 8, font: 'B', color: MUTE })); y += 14;
+  for (const f of pl.features) {
+    ensure(14); const fr = f.kind === 'face' ? fd(pl.L - f.z0) : `${fd(pl.L - f.z1)} – ${fd(pl.L - f.z0)}`;
+    const row = [f.id, d.A.kind(f), d.A.sizeOf(f), fr, String(f.setup), specText(d, f)];
+    row.forEach((t, i) => doc.text(cols[i][0] + 2, y + 9.5, String(t), { size: 9, font: i === 0 ? 'B' : undefined, color: i === 0 ? BLUE : INK }));
+    y += 14; doc.line(L, y - 2, R, y - 2, { stroke: LINE, w: 0.3 }); }
+  // prep
+  heading('Before you start');
+  for (const p of pl.prep) { ensure(14); doc.rect(L, y + 2, 8, 8, { stroke: INK, w: 0.6 }); para(p, { indent: 14, size: 9.5 }); y += 2; }
+  // setups
+  for (const s of pl.setups) {
+    const holdH = measure(s.hold, 9.5, W - 12);
+    ensure(30 + holdH + 70);
+    y += 8; doc.rect(L, y, W, 20, { fill: INK, stroke: false }); doc.text(L + 8, y + 14, `${s.title.toUpperCase()}${s.tail ? '  ·  WITH TAILSTOCK' : ''}`, { size: 11, font: 'B', color: '#ffffff' }); y += 26;
+    para(s.hold, { size: 9.5, color: MUTE }); y += 4;
+    for (const o of s.ops) {
+      const ol = opLines(o), iw = W - 20;
+      let h = 16 + (ol.chips ? measure(ol.chips, 8.5, iw) : 0) + ol.info.reduce((a, [k, v]) => a + measure(`${k}: ${v}`, 9, iw - 8), 0)
+        + ol.steps.reduce((a, t, i) => a + measure(`${i + 1}. ${t}`, 9.5, iw - 12) + 1, 0) + ol.warn.reduce((a, t) => a + measure('Watch out: ' + t, 9, iw), 0) + ol.tips.reduce((a, t) => a + measure('Tip: ' + t, 8.5, iw), 0) + 10;
+      ensure(Math.min(h, 360));
+      doc.rect(L, y + 2, 10, 10, { stroke: INK, w: 0.8 });
+      doc.text(L + 18, y + 11, `${s.n}.${o.n}  ${o.title}`, { size: 11, font: 'B', color: INK }); y += 16;
+      if (ol.chips) para(ol.chips, { size: 8.5, indent: 18, color: BLUE });
+      for (const [k, v] of ol.info) para(`${k}: ${v}`, { size: 9, indent: 26, color: INK });
+      ol.steps.forEach((t, i) => { para(`${i + 1}. ${t}`, { size: 9.5, indent: 18, hang: 10 }); y += 1; });
+      for (const t of ol.warn) para('Watch out: ' + t, { size: 9, indent: 18, color: ERR, font: 'B' });
+      for (const t of ol.tips) para('Tip: ' + t, { size: 8.5, indent: 18, color: MUTE, font: 'I' });
+      y += 4; ensure(6); doc.line(L + 18, y, R, y, { stroke: LINE, w: 0.4 }); y += 6;
+    }
+  }
+  // tools
+  const r = pl.recommend;
+  if (r.forPart.length) { heading('Tools needed for this part');
+    for (const t of r.forPart) { ensure(24); para(t.tool, { size: 9.5, font: 'B', indent: 0 }); para(t.why + (t.extra && t.extra.length ? ` ${t.extra.join(', ')} isn't in 0.5 mm sets – buy it singly.` : ''), { size: 9, indent: 10, color: MUTE }); y += 3; } }
+  // notes
+  heading('Notes'); const nh = Math.max(80, Math.min(200, BOT - y - 4)); ensure(nh);
+  for (let ly = y + 20; ly < y + nh; ly += 20) doc.line(L, ly, R, ly, { stroke: LINE, w: 0.4 }); y += nh;
+  // footers
+  const N = doc.pages.length;
+  doc.pages.forEach((pg, i) => { doc.cur = pg; doc.line(L, 806, R, 806, { stroke: LINE, w: 0.5 });
+    doc.text(L, 818, `Lathe Operation Planner  ·  speeds are starting points – adjust to your machine`, { size: 7.5, color: MUTE });
+    doc.text(R, 818, `Page ${i + 1} of ${N}`, { size: 7.5, color: MUTE, align: 'right' }); });
+  return doc.bytes(`${safeName(d.name)} - setup sheet`);
+}
+
+function drawPDFSection(doc, d, x0, y0, w, h, C) {
+  const pl = d.pl, st = pl.stock, L = pl.L, prof = pl.flipped ? LP.reverseProfile(d.S.profile) : d.S.profile;
+  doc.rect(x0, y0, w, h, { stroke: C.LINE, w: 0.5 });
+  const jaw = 14, padL = x0 + 30 + jaw, s = Math.min((w - 70) / (pl.stick1 + 2), (h - 78) / (st.d || pl.maxD));
+  const partRight = pl.stick1 - 1 - pl.ctrAllow, cy = y0 + h / 2 + 2;
+  const X = z => padL + (partRight - L + z) * s, Y = r => cy - r * s;
+  const sx0 = padL - Math.min(8, st.grip) * s;
+  doc.rect(sx0, cy - st.d / 2 * s, pl.stick1 * s + (padL - sx0), st.d * s, { stroke: C.MUTE, w: 0.5, dash: [3, 2] });
+  const jh = Math.min(12, Math.max(7, 0.22 * st.d * s));
+  doc.rect(padL - jaw, cy - st.d / 2 * s - jh, jaw, jh, { fill: '#59626a', stroke: false }); doc.rect(padL - jaw, cy + st.d / 2 * s, jaw, jh, { fill: '#59626a', stroke: false });
+  doc.text(padL - jaw / 2, cy + st.d / 2 * s + jh + 9, 'jaws', { size: 7, color: C.MUTE, align: 'center' });
+  doc.line(padL - jaw - 6, cy, x0 + w - 6, cy, { stroke: C.MUTE, w: 0.4, dash: [8, 2, 2, 2] });
+  const loop = LP.loopOf(prof);
+  doc.poly(loop.map(([z, r]) => [X(z), Y(r)]), { fill: '#dce8f5', stroke: C.BLUE, w: 1 });
+  doc.poly(loop.map(([z, r]) => [X(z), cy + r * s]), { fill: '#dce8f5', stroke: C.BLUE, w: 1 });
+  const xp = X(0) - (pl.canPart ? 0.5 * s : 0);
+  doc.line(xp, cy - st.d / 2 * s - 5, xp, cy + st.d / 2 * s + 5, { stroke: C.ACC, w: 1.4 });
+  doc.text(xp - 3, cy + st.d / 2 * s + 14, pl.canPart ? 'part off' : 'saw', { size: 7, color: C.ACC, align: 'right' });
+  if (pl.tail1) { const xr = X(L) + pl.ctrAllow * s; doc.poly([[xr, cy], [xr + 12, cy - 7], [xr + 12, cy + 7]], { fill: '#8a96a3', stroke: false }); }
+  doc.text(x0 + 6, y0 + 11, '<- chuck', { size: 7, color: C.MUTE }); doc.text(x0 + w - 6, y0 + 11, 'tailstock end ->', { size: 7, color: C.MUTE, align: 'right' });
+  // balloons
+  const fs = pl.features.filter(f => f.side === 'out' || f.kind === 'bore' || f.kind === 'socket').slice().sort((a, b) => (a.z0 + a.z1) - (b.z0 + b.z1));
+  let lastX = -99, row = 0;
+  for (const f of fs) {
+    const x = X((f.z0 + f.z1) / 2);
+    if (f.side === 'out') { const r = f.kind === 'face' ? Math.max(f.dL, f.dR) / 2 : (f.d || Math.max(f.d0 || 0, f.d1 || 0)) / 2;
+      row = x - lastX < 15 ? (row + 1) % 3 : 0; lastX = x;
+      const yb = Math.max(y0 + 22, Y(r) - 14 - row * 13);
+      doc.line(x, yb + 6, x, Y(r) - 0.5, { stroke: C.BLUE, w: 0.4 });
+      doc.circle(x, yb, 6, { fill: '#ffffff', stroke: C.BLUE, w: 0.7 }); doc.text(x, yb + 2.5, f.id, { size: 6, font: 'B', color: C.BLUE, align: 'center' });
+    } else { const yb = cy; doc.circle(x, yb, 6, { fill: '#ffffff', stroke: C.BLUE, w: 0.7 }); doc.text(x, yb + 2.5, f.id, { size: 6, font: 'B', color: C.BLUE, align: 'center' }); }
+  }
+  doc.text(x0 + w / 2, y0 + h - 6, `Overall length ${fd(L)} mm  ·  stock Ø${fd(st.d)}  ·  ${fd(pl.stick1)} mm out of the jaws`, { size: 7.5, color: C.INK, align: 'center' });
+}
+
+/* ======================= HTML preview / print ======================= */
+function buildHTML() {
+  const d = data(), pl = d.pl;
+  const sec = document.getElementById('secsvg'); const svg = sec ? `<svg viewBox="0 0 ${sec.clientWidth || 800} ${sec.clientHeight || 240}" class="sh-svg">${sec.innerHTML}</svg>` : '';
+  let h = `<header class="sh-hd"><div><h1>${esc(d.name)}</h1><p>${esc(d.mat)} · ${esc(d.machine.name)} · ${esc(d.date)}</p></div><span>Lathe setup sheet</span></header>
+    <div class="sh-facts">${facts(d).map(([k, v]) => `<div><i>${esc(k)}</i><b>${esc(v)}</b></div>`).join('')}</div>${svg}`;
+  const warns = pl.warnings.filter(w => w.t !== 'info' || /saw|relief|Parting/.test(w.m));
+  if (warns.length) h += `<div class="sh-warn">${warns.map(w => `<p>${esc(w.m)}</p>`).join('')}</div>`;
+  h += `<h2>Features</h2><table class="sh-t"><thead><tr><th>#</th><th>Feature</th><th>Size</th><th>From right end</th><th>Setup</th><th>Special</th></tr></thead><tbody>${pl.features.map(f =>
+    `<tr><td><b>${f.id}</b></td><td>${esc(d.A.kind(f))}</td><td>${esc(d.A.sizeOf(f))}</td><td>${f.kind === 'face' ? fd(pl.L - f.z0) : fd(pl.L - f.z1) + ' – ' + fd(pl.L - f.z0)}</td><td>${f.setup}</td><td>${esc(specText(d, f))}</td></tr>`).join('')}</tbody></table>`;
+  h += `<h2>Before you start</h2><ul class="sh-chk">${pl.prep.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+  for (const s of pl.setups) {
+    h += `<section class="sh-setup"><h3>${esc(s.title)}${s.tail ? ' · with tailstock' : ''}</h3><p class="sh-hold">${esc(s.hold)}</p>`;
+    for (const o of s.ops) { const ol = opLines(o);
+      h += `<div class="sh-op"><h4><span class="sh-box"></span>${s.n}.${o.n} ${esc(o.title)}</h4>${ol.chips ? `<p class="sh-chips">${esc(ol.chips)}</p>` : ''}
+        ${ol.info.map(([k, v]) => `<p class="sh-info"><i>${esc(k)}:</i> ${esc(v)}</p>`).join('')}
+        ${ol.steps.length ? `<ol>${ol.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+        ${ol.warn.map(t => `<p class="sh-w">Watch out: ${esc(t)}</p>`).join('')}${ol.tips.map(t => `<p class="sh-tip">Tip: ${esc(t)}</p>`).join('')}</div>`; }
+    h += '</section>';
+  }
+  if (pl.recommend.forPart.length) h += `<h2>Tools needed for this part</h2><ul class="sh-tools">${pl.recommend.forPart.map(t => `<li><b>${esc(t.tool)}</b> – ${esc(t.why)}</li>`).join('')}</ul>`;
+  h += `<h2>Notes</h2><div class="sh-notes"></div>`;
+  return h;
+}
+
+/* ======================= dialog + actions ======================= */
+let downloads = null, desktop = null;
+(async () => { try { if (window.claude && claude.use) { downloads = await claude.use('downloads'); } } catch (e) {} })();
+const canPrint = () => (window.LPDesktop && window.LPDesktop.window) || window.top === window.self;
+function msg(t, bad) { const m = $('shMsg'); m.textContent = t; m.style.color = bad ? 'var(--err)' : 'var(--mute)'; }
+
+function open() {
+  if (!window.LPApp || !LPApp.state.plan) return;
+  $('shBody').innerHTML = buildHTML();
+  $('shPrint').hidden = !canPrint();
+  msg(canPrint() ? '' : 'Printing isn\'t available inside the Claude page – save the PDF and print that, or use the offline file or the desktop app.');
+  $('sheetDlg').hidden = false; document.body.classList.add('sh-open'); $('shPdf').focus();
+}
+function close() { $('sheetDlg').hidden = true; document.body.classList.remove('sh-open'); $('sheetBtn').focus(); }
+async function savePDF() {
+  let bytes; try { bytes = buildPDF(); } catch (e) { console.error(e); msg('Couldn\'t build the PDF: ' + e.message, true); return; }
+  const name = safeName(LPApp.state.name) + ' - setup sheet.pdf';
+  if (downloads) {
+    try { await downloads.save({ filename: name, data: bytes }); msg('Saved ' + name); } catch (e) { msg(e && e.code === 'declined' ? 'Save cancelled.' : 'Couldn\'t save here (' + (e && e.code || e) + ').', e && e.code !== 'declined'); }
+    return;
+  }
+  if (window.top === window.self) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); msg('Saved ' + name + ' to your downloads.');
+    return;
+  }
+  msg('Saving files isn\'t available in this view. Use the offline file or the desktop app.', true);
+}
+async function doPrint() {
+  try { if (window.LPDesktop && LPDesktop.window) { await LPDesktop.window.print(); return; } window.print(); }
+  catch (e) { msg('Printing didn\'t start: ' + (e.message || e) + '. Save the PDF and print that instead.', true); }
+}
+document.addEventListener('DOMContentLoaded', () => {});
+$('sheetBtn').addEventListener('click', open);
+$('shClose').addEventListener('click', close);
+$('shPdf').addEventListener('click', savePDF);
+$('shPrint').addEventListener('click', doPrint);
+$('sheetDlg').addEventListener('click', e => { if (e.target.id === 'sheetDlg') close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheetDlg').hidden) close(); });
+window.LPSheet = { buildPDF, buildHTML };
+})();
+
+</script>
+
+</body>
+</html>

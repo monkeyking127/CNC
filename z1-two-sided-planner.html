@@ -6,159 +6,199 @@
 <title>Z1 Two-Sided Setup Planner</title>
 <script>try { var t = localStorage.getItem('z1b.theme'); if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <style>
-/* Same look as the Fusion to Z1 Bundler: monochrome workshop UI. Colour is kept for the drawing and for status. */
-:root {
-  color-scheme: dark;
-  --bg: #0e0f11; --panel: #151719; --raised: #1e2125; --sunk: #0a0b0d; --bar: #151719;
-  --line: #24272c; --line2: #363b43; --ink: #eceef1; --ink2: #9ba2ad; --ink3: #6a717c;
-  --accent: #eceef1; --on-accent: #0e0f11; --accent-soft: #23272d;
-  --ok: #4cc38a; --warn: #e8a94a; --err: #ff7b72;
-  --warn-soft: #2b2315; --err-soft: #321e1d; --note-soft: #1a1d21;
-  --shadow: 0 16px 48px rgba(0, 0, 0, .5);
-  --c-part: #2f6bff; --c-pin: #e8772e; --c-axis: #d6336c; --c-datum: #1fb37a; --c-mark: #c9ae14;
-  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", ui-monospace, Menlo, monospace;
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #efefec; --panel: #fafaf8; --raised: #ffffff; --sunk: #e9e9e5; --bar: #fafaf8;
-  --line: #dfdfda; --line2: #c8c8c1; --ink: #17181a; --ink2: #5c6068; --ink3: #8a8e96;
-  --accent: #17181a; --on-accent: #ffffff; --accent-soft: #e6e6e1;
-  --ok: #1d7a4a; --warn: #93560a; --err: #b0251c;
-  --warn-soft: #f9eed9; --err-soft: #fae5e3; --note-soft: #f1f1ed;
-  --shadow: 0 16px 40px rgba(20, 20, 15, .16);
-}
-* { box-sizing: border-box; }
-[hidden], .hide { display: none !important; }
-html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--ui); overflow: hidden; }
-button, select, input { font: inherit; color: inherit; }
-h2, h3, p { margin: 0; }
-svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mut { color: var(--ink2); }
-.mono { font-family: var(--mono); font-size: 12px; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.sp { flex: 1 1 auto; }
+/* Same look as the Lathe Operation Planner: graphite header with a safety-orange edge, numbered setting cards,
+   DIN-style condensed headings, orange controls. Colour in the drawings is kept for meaning. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f5,#0b0f14);--surface:light-dark(#ffffff,#121821);--panel:light-dark(#f5f7fa,#18202b);--sunk:light-dark(#e8ecf1,#0e141b);
+  --line:light-dark(#dbe1e8,#243041);--line2:light-dark(#c5cdd7,#334356);--ink:light-dark(#0f1822,#e7ecf2);--mute:light-dark(#5a6878,#93a2b3);--faint:light-dark(#8593a3,#66768a);
+  --acc:light-dark(#e8590c,#ff7d2e);--acc-ink:light-dark(#b8440a,#ffa167);--acc-soft:light-dark(#fff0e6,#2a1a10);
+  --blue:light-dark(#2563b6,#6ea8f0);--blue-soft:light-dark(#e8f0fb,#122236);--ok:light-dark(#108a62,#4fd1a0);--warn:light-dark(#b07d00,#f0c35a);--err:light-dark(#c8352a,#ff8277);
+  --shadow:0 1px 2px rgba(15,24,34,.06),0 6px 20px rgba(15,24,34,.06);
+  /* names the drawing code uses */
+  --raised:var(--surface);--ink2:var(--mute);--ink3:var(--faint);--note-soft:var(--panel);
+  --c-part:#2563b6;--c-pin:#e8590c;--c-axis:#d1367a;--c-datum:#16a06c;--c-mark:#d4a300;
+  --k-prep:#6b7a8c;--k-datum:#7a5cf0;--k-a:#2f7bd8;--k-flip:#e8590c;--k-b:#0e9f9a;
+  --display:"Barlow Semi Condensed","Bahnschrift","DIN Alternate","DIN Condensed","Roboto Condensed","Arial Narrow",sans-serif;
+  --body:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --ui:var(--body);
+  --mono:"JetBrains Mono","SF Mono","Cascadia Mono",Consolas,ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden],.hide{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{margin:0;line-height:1.1;text-wrap:balance;font-family:var(--display);font-weight:600;letter-spacing:.005em}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mut{color:var(--mute)}
+.mono,input[type=number]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.mono{font-size:.9em}
+.sp{flex:1 1 auto}
+
+/* ---------- header ---------- */
+.top{background:linear-gradient(135deg,#141b24 0%,#1d2733 55%,#16202b 100%);color:#e9eef4;border-bottom:3px solid var(--acc);position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:0;background:radial-gradient(600px 200px at 85% -40%,rgba(255,125,46,.18),transparent 70%);pointer-events:none}
+.top-in{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px max(3vw,16px) 12px;position:relative;z-index:1;max-width:1560px;margin:0 auto}
+.logo{width:52px;height:52px;flex:none}
+.top h1{font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:.01em}
+.top p{margin:2px 0 0;color:#a9b6c4;font-size:14px}
+.plate{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.plate span{font:500 12.5px/1 var(--mono);padding:6px 9px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d7dee6;white-space:nowrap}
+.plate b{font:600 14px/1 var(--display);letter-spacing:.04em;color:#fff;padding-right:4px}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 max(3vw,16px) 16px;position:relative;z-index:1;max-width:1560px;margin:0 auto}
+.ptitle{font:600 18px/1.2 var(--display);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+.crumb{font:500 12px/1 var(--body);color:#8796a7;text-transform:uppercase;letter-spacing:.08em}
+.top .btn{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#e9eef4}
+.top .btn:hover{border-color:var(--acc);background:rgba(255,125,46,.12)}
+.top .btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.top .btn.acc:hover{background:#ff6a1a}
+.health{gap:8px;border-radius:999px!important}
+.health .dot{width:9px;height:9px;border-radius:50%;background:#4fd1a0;box-shadow:0 0 0 3px rgba(79,209,160,.2)}
+.health.warn .dot{background:#f0c35a;box-shadow:0 0 0 3px rgba(240,195,90,.2)}.health.err .dot{background:#ff8277;box-shadow:0 0 0 3px rgba(255,130,119,.22)}
+.top .health.err{border-color:#ff8277}
 
 /* ---------- controls ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line2); border-radius: 8px; cursor: pointer; white-space: nowrap; }
-.btn:hover { border-color: var(--ink3); }
-.btn.ghost { background: transparent; border-color: transparent; color: var(--ink2); }
-.btn.ghost:hover { color: var(--ink); background: var(--raised); }
-.btn.icon { width: 32px; padding: 0; }
-.btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
-.primary { height: 40px; padding: 0 18px 0 14px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; white-space: nowrap; }
-.primary .t { display: grid; text-align: left; line-height: 1.15; } .primary small { font-weight: 500; font-size: 11px; opacity: .7; }
-.primary:hover { opacity: .9; }
-input[type=number], select { height: 32px; background: var(--sunk); border: 1px solid var(--line2); border-radius: 8px; padding: 0 9px; min-width: 0; }
-input[type=number] { width: 84px; } select { width: auto; max-width: 170px; }
-input[type=number]:hover, select:hover { border-color: var(--ink3); }
-input:disabled { opacity: .5; }
-input.sw { appearance: none; -webkit-appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--line2); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .12s; display: inline-block; border: 0; }
-input.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); transition: transform .12s; }
-input.sw:checked { background: var(--ink); } input.sw:checked::after { transform: translateX(16px); }
-.seg { display: inline-flex; background: var(--sunk); border: 1px solid var(--line2); border-radius: 9px; padding: 2px; gap: 2px; }
-.seg button { height: 28px; padding: 0 14px; border: 0; background: transparent; border-radius: 7px; cursor: pointer; color: var(--ink2); }
-.seg button:hover { color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line2); font-weight: 600; }
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 15px;border-radius:9px;border:1px solid var(--ink);background:var(--ink);color:var(--surface);font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none;cursor:pointer;transition:transform .1s,background .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--acc);color:var(--acc-ink)}
+.btn.icon{width:40px;padding:0}
+.btn.sm{min-height:34px;padding:5px 12px;font-size:13.5px}
+.btn.icon.sm{width:34px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f label{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;font-size:12.5px;font-weight:500;color:var(--mute)}
+.f .w{grid-column:1/-1}
+input[type=number],input[type=text],select{width:100%;min-height:42px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);font-size:16px;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input[type=number]{font-size:15px}
+select{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23889' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}
+input:disabled{opacity:.5;cursor:not-allowed}
+.chk{display:flex!important;flex-direction:row!important;gap:10px;align-items:center;font-size:14px!important;color:var(--ink)!important;min-height:34px;cursor:pointer}
+.chk input{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:21px;border-radius:21px;background:var(--line);position:relative;cursor:pointer;transition:background .15s;margin:0;border:0}
+.chk input::after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.chk input:checked{background:var(--acc)}.chk input:checked::after{transform:translateX(15px)}
+.btnrow{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:14px!important}
+.btnrow .btn{margin-left:auto}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--sunk);gap:2px}
+.seg button{border:0;background:transparent;padding:6px 14px;min-height:36px;font-size:14px;font-weight:600;border-radius:8px;color:var(--mute)}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15),inset 0 -2px 0 var(--acc)}
 
 /* ---------- frame ---------- */
-.app { display: grid; grid-template-rows: 56px minmax(0, 1fr); height: 100%; }
-.top { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; background: var(--bar); border-bottom: 1px solid var(--line); min-width: 0; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.brand svg { width: 26px; height: 26px; }
-.crumb { color: var(--ink3); margin: 0 2px 0 6px; }
-.ptitle { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.health { gap: 8px; border-radius: 999px; padding: 0 12px 0 10px; }
-.health .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-.health.warn .dot { background: var(--warn); } .health.err .dot { background: var(--err); } .health.err { border-color: var(--err); }
-.work { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; }
-.left { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; min-width: 0; min-height: 0; padding: 0 16px 28px; }
-.center { overflow: auto; min-width: 0; min-height: 0; padding: 16px 20px 32px; }
-.center > * { max-width: 1240px; margin-left: auto; margin-right: auto; }
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);align-items:start;max-width:1560px;margin:0 auto}
+aside.left{padding:18px 14px 40px 18px;display:grid;gap:14px;position:sticky;top:0;max-height:100vh;overflow:auto;scrollbar-width:thin}
+aside section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 14px 16px;box-shadow:var(--shadow)}
+aside h2{font-size:19px;font-weight:600;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+aside h2 b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--acc);color:#fff;font:700 14px/1 var(--display)}
+.note{font-size:12.5px;color:var(--mute);margin:0}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;border:2px dashed color-mix(in srgb,var(--acc) 40%,var(--line));border-radius:12px;padding:18px 10px;cursor:pointer;background:var(--acc-soft);transition:border-color .15s,background .15s;color:var(--acc-ink)}
+.drop.over,.drop:hover{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--surface))}
+.drop strong{font:600 17px/1.2 var(--display);color:var(--acc-ink)}.drop span{font-size:12.5px;color:var(--mute)}
+.prow{display:flex;align-items:center;gap:8px;margin:12px 0 2px}.pname{font:600 17px/1.2 var(--display);overflow-wrap:anywhere;flex:1}
+#psize{color:var(--mute);margin-bottom:4px}
+#status{color:var(--warn);font-size:12.5px}
+#status:empty{display:none}
+main.center{padding:18px max(2.2vw,14px) 60px 8px;display:grid;gap:18px}
+#results{display:grid;gap:18px}
+.nopart #results,.nopart .rec,.nopart .legend{display:none}
+.emptyp{grid-column:1/-1;text-align:center;color:var(--mute);padding:64px 16px}.emptyp b{display:block;color:var(--ink);font:600 24px/1.2 var(--display);margin-bottom:6px}
 
-/* ---------- left: settings ---------- */
-.grp { padding: 16px 0 12px; border-bottom: 1px solid var(--line); } .grp:last-child { border-bottom: 0; }
-.grp > h3 { font-size: 13px; font-weight: 650; margin-bottom: 6px; }
-.grp > .d { color: var(--ink2); font-size: 12px; margin: 6px 0 0; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 6px 0; }
-.row > span { font-weight: 500; } .row small { color: var(--ink2); font-weight: 400; }
-.dz { border: 1.5px dashed var(--line2); border-radius: 14px; padding: 14px 12px; text-align: center; color: var(--ink2); cursor: pointer; background: var(--note-soft); display: grid; gap: 2px; justify-items: center; }
-.dz:hover, .dz.over { border-color: var(--ink); } .dz b { color: var(--ink); }
-.prow { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; } .pname { font-weight: 600; overflow-wrap: anywhere; flex: 1; min-width: 0; }
-.nopart #results, .nopart .rec, .nopart .legend { display: none; }
-.emptyp { grid-column: 1 / -1; text-align: center; color: var(--ink2); padding: 56px 16px; } .emptyp b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
-#status { color: var(--warn); font-size: 12px; min-height: 1.2em; }
+/* ---------- cards ---------- */
+.card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow)}
+.card>.hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card>.hd h2{font-size:22px;font-weight:600;margin-right:auto}
+.card>.hd .sum{font-size:13px;color:var(--mute)}
+.card>.bd{padding:14px 16px 16px}
+.rec{flex:1 1 320px;font-size:14px;color:var(--mute);padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--blue) 30%,var(--line));background:var(--blue-soft)}.rec b{color:var(--ink)}
+.bar2{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.plans,.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.plans{padding:16px}
+.plan h3{font-size:19px;margin-bottom:10px}
+.plan svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;
+  background-color:var(--sunk);background-image:linear-gradient(color-mix(in srgb,var(--line) 55%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 55%,transparent) 1px,transparent 1px);background-size:20px 20px}
+.plan p{margin-top:10px;color:var(--mute);font-size:13.5px}
+.legend{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 16px;font-size:12.5px}
+.legend span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:7px;background:var(--sunk)}
+.legend i{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}
 
-/* ---------- centre ---------- */
-.bar2 { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
-.rec { flex: 1 1 320px; padding: 9px 12px; border-radius: 10px; background: var(--note-soft); color: var(--ink2); font-size: 12.5px; } .rec b { color: var(--ink); }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
-.card > h2 { font-size: 13px; font-weight: 650; margin-bottom: 10px; } .card > h2 span { color: var(--ink3); font-weight: 500; margin-left: 6px; }
-.plans, .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.two .card { margin-bottom: 0; } .two { margin-bottom: 12px; }
-.plan h3 { font-size: 13px; font-weight: 650; margin-bottom: 8px; }
-.plan svg { width: 100%; height: auto; display: block; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; }
-.plan p { margin-top: 8px; color: var(--ink2); font-size: 12px; }
-svg text { font-family: var(--ui); font-size: 4.2px; fill: var(--ink2); }
-svg text.hno { font-size: 3px; fill: var(--ink3); } svg text.hno.t { fill: var(--ink); font-weight: 700; font-size: 3.4px; } svg text.pl { font-weight: 700; fill: var(--c-pin); font-size: 3.6px; }
-.veil { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(2px); }
-.sheet { width: min(1500px, 100%); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--raised); border: 1px solid var(--line2); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
-.sheet header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); } .sheet h3 { font-size: 13px; font-weight: 650; } .sheet a { text-decoration: none; }
-.sheet iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-.board { fill: var(--raised); stroke: var(--line2); stroke-width: .5; }
-.screw { fill: var(--sunk); stroke: var(--line2); stroke-width: .3; }
-.pin { fill: var(--sunk); stroke: var(--ink3); stroke-width: .45; }
-.pin.hole { fill: var(--sunk); stroke: var(--c-pin); stroke-width: .9; }
-.pin.in { fill: var(--c-pin); stroke: none; }
-.hit { fill: transparent; cursor: pointer; } .hit:hover { fill: color-mix(in srgb, var(--ink) 22%, transparent); }
-.stock { fill: color-mix(in srgb, var(--ink) 15%, transparent); stroke: var(--ink2); stroke-width: .6; }
-.mark { fill: var(--c-mark); }
-.axis { stroke: var(--c-axis); stroke-width: .6; stroke-dasharray: 5 1.5 1 1.5; fill: none; } svg text.axt { fill: var(--c-axis); }
-.datum { stroke: var(--c-datum); stroke-width: .7; fill: none; }
-.vbody { fill: var(--panel); stroke: var(--line2); stroke-width: .5; }
-.jaw { fill: var(--raised); stroke: var(--line2); stroke-width: .5; }
-.jawp { fill: var(--line2); stroke: var(--ink3); stroke-width: .5; }
-.ledge { stroke: var(--ink2); stroke-width: .4; stroke-dasharray: 2 1.2; fill: none; }
-.stop { fill: var(--c-pin); }
-.legend { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; font-size: 11.5px; }
-.legend span { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px 1px 6px; background: var(--note-soft); }
-.legend i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
-.opts { list-style: none; margin: 0 -8px; padding: 0; }
-.opts li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border: 1px solid transparent; border-radius: 10px; margin-bottom: 2px; cursor: pointer; }
-.opts li:hover { background: var(--raised); } .opts li.on { background: var(--raised); border-color: var(--line2); } .opts li.dim { opacity: .55; }
-.opts input { width: 16px; height: 16px; accent-color: var(--ink); margin: 0; }
-.opts b { font-weight: 600; } .opts small { display: block; color: var(--ink2); font-size: 12px; }
-.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line2); font-size: 11px; font-weight: 600; color: var(--ink2); margin: 3px 4px 0 0; white-space: nowrap; }
-.tag.w { color: var(--warn); border-color: var(--warn); }
-.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.checks li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 8px 10px; border-radius: 9px; background: var(--note-soft); font-size: 12.5px; }
-.checks li.warn { background: var(--warn-soft); } .checks li.err { background: var(--err-soft); }
-.checks .tg { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink2); padding-top: 1px; }
-.checks .ok .tg { color: var(--ok); } .checks .warn .tg { color: var(--warn); } .checks .err .tg { color: var(--err); }
-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-td, th { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; text-align: left; vertical-align: top; }
-tr:last-child td, tr:last-child th { border-bottom: 0; }
-th { width: 42%; font-weight: 400; color: var(--ink2); } td { font-variant-numeric: tabular-nums; }
-ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 8px; }
-ol.steps li { counter-increment: s; display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
-ol.steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+/* ---------- drawings ---------- */
+svg text{font-family:var(--body);font-size:4.2px;fill:var(--mute)}
+svg text.hno{font-family:var(--mono);font-size:2.9px;fill:var(--faint)}svg text.hno.t{fill:var(--ink);font-weight:700;font-size:3.3px}svg text.pl{font-family:var(--display);font-weight:700;fill:var(--c-pin);font-size:3.8px}
+.board{fill:var(--surface);stroke:var(--line2);stroke-width:.5}
+.screw{fill:var(--sunk);stroke:var(--line2);stroke-width:.3}
+.pin{fill:var(--sunk);stroke:var(--faint);stroke-width:.45}
+.pin.hole{fill:var(--sunk);stroke:var(--c-pin);stroke-width:.9}
+.pin.in{fill:var(--c-pin);stroke:none}
+.hit{fill:transparent;cursor:pointer}.hit:hover{fill:color-mix(in srgb,var(--acc) 30%,transparent)}
+.stock{fill:color-mix(in srgb,var(--ink) 12%,transparent);stroke:var(--mute);stroke-width:.6}
+.mark{fill:var(--c-mark)}
+.axis{stroke:var(--c-axis);stroke-width:.6;stroke-dasharray:5 1.5 1 1.5;fill:none}svg text.axt{fill:var(--c-axis);font-weight:600}
+.datum{stroke:var(--c-datum);stroke-width:.7;fill:none}
+.vbody{fill:var(--panel);stroke:var(--line2);stroke-width:.5}
+.jaw{fill:var(--surface);stroke:var(--line2);stroke-width:.5}
+.jawp{fill:var(--line2);stroke:var(--faint);stroke-width:.5}
+.ledge{stroke:var(--mute);stroke-width:.4;stroke-dasharray:2 1.2;fill:none}
+.stop{fill:var(--c-pin)}
 
-@media (max-width: 1080px) {
-  body { overflow: auto; } .app { display: block; height: auto; }
-  .top { position: sticky; top: 0; z-index: 20; flex-wrap: wrap; padding: 8px 12px; height: auto; }
-  .work { display: block; } .left { border: 0; border-bottom: 1px solid var(--line); overflow: visible; } .center { overflow: visible; }
-  .plans, .two { grid-template-columns: 1fr; }
-}
-@media (max-width: 620px) { .primary small, .crumb, .ptitle, .brand span { display: none; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@page { size: A4; margin: 10mm; }
-@media print {
-  html, body { height: auto; overflow: visible; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .app, .work { display: block; height: auto; } .left, .noprint, .veil, .top .btn, .top .primary, .health { display: none !important; }
-  .top { border: 0; padding: 0 0 8px; background: none; } .center { overflow: visible; padding: 0; }
-  .card { break-inside: avoid; padding: 10px 12px; margin-bottom: 8px; } .plans, .two { grid-template-columns: 1fr 1fr; } .two { margin-bottom: 8px; }
-  body { font-size: 11.5px; } .plan svg { max-height: 78mm; } .checks li { padding: 5px 8px; font-size: 11px; } table { font-size: 11px; } td, th { padding: 4px 6px 4px 0; } ol.steps { gap: 5px; }
+/* ---------- options, checks, tables ---------- */
+.opts{list-style:none;margin:0;padding:10px;display:grid;gap:6px}
+.opts li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+.opts li:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.opts li.on{border-color:var(--acc);border-left-color:var(--acc);background:var(--acc-soft);box-shadow:0 0 0 1px var(--acc)}
+.opts li.dim{opacity:.55}
+.opts input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.opts b{font:600 17px/1.2 var(--display)}.opts small{display:block;color:var(--mute);font-size:13px}
+.tag{display:inline-flex;align-items:baseline;padding:3px 8px;border-radius:7px;background:var(--sunk);font-size:12px;font-weight:600;color:var(--mute);margin:4px 4px 0 0;white-space:nowrap}
+.tag.w{background:color-mix(in srgb,var(--warn) 14%,var(--surface));color:var(--warn)}
+.checks{list-style:none;margin:0;padding:14px 16px 16px;display:grid;gap:8px}
+.checks li{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--blue) 26%,var(--line));background:var(--blue-soft);font-size:14px}
+.checks li::before{content:"i";flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font:700 14px/1 var(--display);margin-top:1px}
+.checks li.ok{border-color:color-mix(in srgb,var(--ok) 30%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--surface))}.checks li.ok::before{content:"\2713";background:var(--ok)}
+.checks li.warn{border-color:color-mix(in srgb,var(--warn) 35%,var(--line));background:color-mix(in srgb,var(--warn) 9%,var(--surface))}.checks li.warn::before{content:"!";background:var(--warn)}
+.checks li.err{border-color:color-mix(in srgb,var(--err) 40%,var(--line));background:color-mix(in srgb,var(--err) 8%,var(--surface))}.checks li.err::before{content:"\00D7";background:var(--err)}
+.checks .tg{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:9px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td,tr:last-child th{border-bottom:0}
+th{width:42%;font-size:12.5px;font-weight:600;color:var(--mute);background:var(--panel)}td{font-variant-numeric:tabular-nums}
+
+/* ---------- setup sheet ---------- */
+ol.steps{margin:0;padding:16px;list-style:none;counter-reset:s;display:grid;gap:10px}
+ol.steps li{--k:var(--k-prep);counter-increment:s;display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 12px;padding:12px 16px 12px 12px;border:1px solid var(--line);border-left:5px solid var(--k);border-radius:12px;background:var(--surface);font-size:14.5px}
+ol.steps li::before{content:counter(s);display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--k) 14%,var(--surface));color:var(--k);font:700 18px/1 var(--display);grid-row:span 2}
+ol.steps li[data-k=datum]{--k:var(--k-datum)}ol.steps li[data-k=a]{--k:var(--k-a)}ol.steps li[data-k=flip]{--k:var(--k-flip)}ol.steps li[data-k=b]{--k:var(--k-b)}
+.kind{font:600 11.5px/1 var(--body);color:var(--k);display:flex;align-items:center;gap:6px;margin:2px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.kind::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k)}
+
+/* ---------- hole map overlay ---------- */
+.veil{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,#0b0f14 70%,transparent);backdrop-filter:blur(3px)}
+.sheet{width:min(1500px,100%);height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+.sheet header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px 12px 18px;background:linear-gradient(135deg,#141b24 0%,#1d2733 100%);color:#e9eef4;border-bottom:3px solid var(--acc)}
+.sheet h3{font-size:21px}.sheet header .mut{color:#a9b6c4;font-size:13px}
+.sheet header .btn{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#e9eef4}
+.sheet iframe{width:100%;height:100%;border:0;background:#fff}
+
+@media (max-width:1080px){.plans,.two{grid-template-columns:1fr}}
+@media (max-width:940px){.app{grid-template-columns:minmax(0,1fr)}aside.left{position:static;max-height:none;padding:14px}main.center{padding:0 14px 50px}.plate{margin-left:0;justify-content:flex-start}}
+@media (max-width:620px){.ptitle,.crumb,.btn .lbl{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@page{size:A4;margin:10mm}
+@media print{
+  html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-size:11.5px}
+  .app{display:block}.left,.noprint,.veil,.tools .btn,.health,.plate{display:none!important}
+  .top{background:none;color:#0f1822;border-bottom:2px solid #e8590c}.top::after{display:none}.top-in{padding:0 0 6px}.top p{color:#5a6878}.top h1{font-size:24px}.logo{width:36px;height:36px}
+  .tools{padding:4px 0 8px}.ptitle{color:#0f1822;max-width:none}.crumb{color:#5a6878}
+  main.center{padding:0;gap:8px}.card{break-inside:avoid;box-shadow:none;border-radius:10px}#results{gap:8px}#results .card{break-inside:auto}.checks li,td,th{break-inside:avoid}
+  .card>.hd{padding:6px 10px}.card>.hd h2{font-size:16px}.plans{padding:8px;gap:10px}.plans,.two{grid-template-columns:1fr 1fr}.two{gap:8px}
+  .plan h3{font-size:14px;margin-bottom:4px}.plan svg{max-height:78mm;background-image:none}.plan p{font-size:10.5px;margin-top:4px}.legend{padding:0 8px 8px;font-size:10px}
+  .checks{padding:8px;gap:4px}.checks li{padding:4px 8px;font-size:10.5px}.checks li::before{width:16px;height:16px;font-size:11px}
+  table{font-size:10.5px}td,th{padding:3px 8px}
+  ol.steps{padding:8px;gap:5px}ol.steps li{padding:5px 8px 5px 6px;font-size:10.5px;grid-template-columns:30px minmax(0,1fr);break-inside:avoid}ol.steps li::before{width:26px;height:26px;font-size:13px;border-radius:7px}
 }
 </style>
 </head>
@@ -174,95 +214,107 @@ ol.steps li::before { content: counter(s); width: 22px; height: 22px; border-rad
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-turn" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></symbol>
 </svg>
-<div class="app">
-  <header class="top">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="6"/><path d="M12 5.5v13M8.5 9l-3 3 3 3M15.5 9l3 3-3 3"/></svg>
-      <span>Z1 Setup Planner</span>
-    </div>
-    <span class="crumb" aria-hidden="true">/</span>
-    <span class="ptitle" id="ptitle"></span>
-    <div class="sp"></div>
-    <button id="health" class="btn health" type="button" title="Jump to the checks"><span class="dot"></span><span id="health-t">Ready</span></button>
-    <button id="theme" class="btn icon ghost" type="button" title="Light or dark theme" aria-label="Switch theme"><svg class="i"><use id="theme-i" href="#i-sun"/></svg></button>
-    <button id="map" class="btn" type="button" title="Numbered hole map with spacing tables (PDF)"><svg class="i"><use href="#i-grid"/></svg>Hole map</button>
-    <button id="sample" class="btn" type="button"><svg class="i"><use href="#i-box"/></svg>Sample spanner</button>
-    <label class="btn"><svg class="i"><use href="#i-plus"/></svg>Load part<input id="file" type="file" accept=".step,.stp,.stl,.3mf,.dxf,.svg,.STEP,.STP,.STL,.3MF,.DXF,.SVG" hidden></label>
-    <button id="print" class="primary" type="button"><svg class="i"><use href="#i-file"/></svg><span class="t"><span>Print setup sheet</span><small>or save as PDF</small></span></button>
-  </header>
-  <div class="work">
-    <aside class="left" aria-label="Settings">
-      <section class="grp"><h3>Part</h3>
-        <div class="dz" id="drop"><svg class="i"><use href="#i-drop"/></svg><b>Drop a part file here</b><span>STEP, STL, 3MF, DXF or SVG</span><span>or click to choose one</span></div>
-        <div class="prow"><div class="pname" id="pname"></div><button class="btn sm" id="clear" type="button" title="Remove the current part"><svg class="i"><use href="#i-x"/></svg>Clear</button></div>
-        <div class="mono mut" id="psize"></div>
-        <div id="status"></div>
-        <div id="rows2d" class="hide">
-          <label class="row"><span>Drawing units</span>
-            <select data-k="u2d"><option value="1">mm</option><option value="10">cm</option><option value="1000">m</option><option value="25.4">inch</option><option value="0.264583">px (96 per inch)</option><option value="0.352778">pt (72 per inch)</option></select></label>
-          <label class="row"><span>Scale <small>&times;</small></span><input type="number" step="any" min="0.000001" data-k="sc2d"></label>
-          <label class="row" id="rowt2d"><span>Part thickness <small>mm</small></span><input type="number" step="0.1" min="0.1" data-k="t2d"></label>
-          <p class="d" style="margin:0 0 6px" id="note2d"></p>
-        </div>
-        <label class="row" id="uprow"><span>Thickness direction</span>
-          <select data-k="up"><option value="auto">Auto (thinnest)</option><option value="X">Model X</option><option value="Y">Model Y</option><option value="Z">Model Z</option></select></label>
-        <label class="row"><span>Turn part in plan</span><button class="btn sm" id="rot" type="button"><svg class="i"><use href="#i-turn"/></svg>Rotate 90&deg;</button></label>
-        <label class="row"><span>Nudge part X <small>mm</small></span><input type="number" step="0.5" data-k="nx"></label>
-        <label class="row"><span>Nudge part Y <small>mm</small></span><input type="number" step="0.5" data-k="ny"></label>
-      </section>
-      <section class="grp"><h3>Stock and cutter</h3>
-        <label class="row"><span>Profile cutter &Oslash; <small>mm</small></span><input type="number" step="0.001" min="0.1" data-k="toolD"></label>
-        <label class="row"><span>Margin around part <small>mm</small></span><input type="number" step="0.5" min="0" data-k="margin"></label>
-      </section>
-      <section class="grp" data-mode="dowel"><h3>Dowel pins</h3>
-        <label class="row"><span>Pin &Oslash; <small>mm</small></span><input type="number" step="0.01" min="1" data-k="pinD"></label>
-        <label class="row"><span>Hole-to-pin clearance <small>mm</small></span><input type="number" step="0.005" min="0" data-k="clr"></label>
-        <label class="row"><span>Min wall, hole to edge <small>mm</small></span><input type="number" step="0.5" min="0" data-k="wall"></label>
-        <label class="row"><span>Auto stock size</span><input type="checkbox" class="sw" data-k="stockAuto"></label>
-        <label class="row"><span>Stock X <small>mm</small></span><input type="number" step="1" min="1" data-k="stockX" data-auto="stockAuto"></label>
-        <label class="row"><span>Stock Y <small>mm</small></span><input type="number" step="1" min="1" data-k="stockY" data-auto="stockAuto"></label>
-        <label class="row"><span>Stock Z, thickness <small>mm</small></span><input type="number" step="0.1" min="0.1" data-k="stockT" data-auto="stockAuto"></label>
-        <p class="d" id="manualnote" hidden>Manual blank: the pin options are re-ranked for the most accurate setup that fits it, trying the blank both ways round.</p>
-        <label class="row"><span>Pin choice</span><button class="btn sm" id="clearpins" type="button">Clear</button></label>
-        <p class="d">Click one or two pin holes on the plan to limit the options to those pins.</p>
-      </section>
-      <section class="grp" data-mode="vice"><h3>Vice</h3>
-        <label class="row"><span>Flip</span>
-          <select data-k="vFlip"><option value="roll">Roll front &harr; back</option><option value="turn">Turn left &harr; right</option></select></label>
-        <label class="row"><span>End stop on</span>
-          <select data-k="vStop"><option value="L">Left end</option><option value="R">Right end</option></select></label>
-        <label class="row"><span>Stock sits on</span>
-          <select data-k="vSeat"><option value="ledge">Jaw ledges (3 mm grip)</option><option value="floor">Vice floor / parallels</option></select></label>
-        <label class="row"><span>Parallel height <small>mm</small></span><input type="number" step="0.5" min="0" max="19" data-k="vPar" id="vPar"></label>
-        <label class="row"><span>Max jaw opening <small>mm</small></span><input type="number" step="1" min="1" data-k="vMax"></label>
-        <label class="row"><span>Auto stock size</span><input type="checkbox" class="sw" data-k="vAuto"></label>
-        <label class="row"><span>Stock length, along jaws <small>mm</small></span><input type="number" step="0.01" min="1" data-k="vL" data-auto="vAuto"></label>
-        <label class="row"><span>Stock width, between jaws <small>mm</small></span><input type="number" step="0.01" min="1" data-k="vW" data-auto="vAuto"></label>
-        <label class="row"><span>Stock thickness <small>mm</small></span><input type="number" step="0.1" min="0.1" data-k="stockT" data-auto="vAuto"></label>
-        <label class="row"><span>Centre stock in jaws</span><input type="checkbox" class="sw" data-k="vEndAuto"></label>
-        <label class="row"><span>Stock end from jaw end <small>mm</small></span><input type="number" step="0.5" data-k="vEnd" data-auto="vEndAuto"></label>
-        <label class="row"><span>Stock measuring error <small>&plusmn;mm</small></span><input type="number" step="0.01" min="0" data-k="vU"></label>
-      </section>
-    </aside>
-    <main class="center" id="center">
-      <div class="bar2">
-        <div class="seg noprint" role="group" aria-label="Method">
-          <button type="button" data-tab="dowel" aria-pressed="true">Dowel pins on spoilboard</button><button type="button" data-tab="vice" aria-pressed="false">Vice with end stop</button>
-        </div>
-        <div class="rec" id="rec"></div>
-      </div>
-      <div class="card"><div class="plans" id="plans"></div>
-        <div class="legend"><span style="--c:var(--c-part)"><i></i>Part</span><span style="--c:var(--c-pin)"><i></i>Dowel holes, pins, stop</span><span style="--c:var(--c-axis)"><i></i>Flip axis</span><span style="--c:var(--c-datum)"><i></i>XY datum</span><span style="--c:var(--c-mark)"><i></i>Corner mark</span></div></div>
-      <div id="results">
-      <div class="card noprint" id="optcard"><h2>Pin options<span>best balance of blank size and accuracy first</span></h2><ul class="opts" id="opts"></ul></div>
-      <div class="two">
-        <div class="card" id="checkcard"><h2>Checks</h2><ul class="checks" id="checks"></ul></div>
-        <div class="card"><h2>Key dimensions</h2><div id="dims"></div></div>
-      </div>
-      <div class="card"><h2>Setup sheet</h2><ol class="steps" id="steps"></ol></div>
-      </div>
-    </main>
+<header class="top">
+  <div class="top-in">
+    <svg class="logo" viewBox="0 0 52 52" aria-hidden="true"><rect x="2" y="2" width="48" height="48" rx="12" fill="#2a3541" stroke="#3d4b5a" stroke-width="2"/><rect x="10" y="10" width="32" height="32" rx="3" fill="#cfd7e0"/><g fill="#2a3541"><circle cx="17" cy="17" r="2.2"/><circle cx="35" cy="17" r="2.2"/><circle cx="17" cy="35" r="2.2"/><circle cx="35" cy="35" r="2.2"/></g><path d="M26 7v38" stroke="#ff7d2e" stroke-width="2.4" stroke-dasharray="4 2.5"/><circle cx="26" cy="20" r="3.6" fill="#ff7d2e"/><circle cx="26" cy="32" r="3.6" fill="#ff7d2e"/><circle cx="26" cy="20" r="1.3" fill="#1d2733"/><circle cx="26" cy="32" r="1.3" fill="#1d2733"/></svg>
+    <div><h1>Two-sided setup planner</h1><p>Load a part, pick dowel pins or the vice, get a flip plan that keeps side A and side B in register.</p></div>
+    <div class="plate"><b>MAKERA Z1</b><span>206 mm MDF spoilboard</span><span>17 &times; &Oslash;4 pin holes</span><span>Low-profile vice</span><span>120 mm max jaw</span></div>
   </div>
+  <div class="tools">
+    <span class="crumb">Part</span><span class="ptitle" id="ptitle"></span>
+    <button id="health" class="btn health" type="button" title="Jump to the checks"><span class="dot"></span><span id="health-t">Ready</span></button>
+    <div class="sp"></div>
+    <button id="theme" class="btn icon" type="button" title="Light or dark theme" aria-label="Switch theme"><svg class="i"><use id="theme-i" href="#i-sun"/></svg></button>
+    <button id="map" class="btn" type="button" title="Numbered hole map with spacing tables (PDF)"><svg class="i"><use href="#i-grid"/></svg><span class="lbl">Hole map</span></button>
+    <button id="sample" class="btn" type="button"><svg class="i"><use href="#i-box"/></svg><span class="lbl">Sample spanner</span></button>
+    <label class="btn"><svg class="i"><use href="#i-plus"/></svg><span class="lbl">Load part</span><input id="file" type="file" accept=".step,.stp,.stl,.3mf,.dxf,.svg,.STEP,.STP,.STL,.3MF,.DXF,.SVG" hidden></label>
+    <button id="print" class="btn acc" type="button"><svg class="i"><use href="#i-file"/></svg>Print setup sheet</button>
+  </div>
+</header>
+<div class="app">
+  <aside class="left" aria-label="Settings">
+    <section>
+      <h2><b>1</b>Part</h2>
+      <div class="drop" id="drop" tabindex="0"><strong>Open a part file</strong><span>STEP, STL, 3MF, DXF or SVG</span><span>or drop it here</span></div>
+      <div class="prow"><div class="pname" id="pname"></div><button class="btn ghost sm" id="clear" type="button" title="Remove the current part"><svg class="i"><use href="#i-x"/></svg>Clear</button></div>
+      <div class="mono" id="psize"></div>
+      <div id="status"></div>
+      <div class="f" style="margin-top:10px">
+        <div id="rows2d" class="hide w f">
+          <label>Drawing units
+            <select data-k="u2d"><option value="1">mm</option><option value="10">cm</option><option value="1000">m</option><option value="25.4">inch</option><option value="0.264583">px (96 per inch)</option><option value="0.352778">pt (72 per inch)</option></select></label>
+          <label>Scale (&times;)<input type="number" step="any" min="0.000001" data-k="sc2d"></label>
+          <label class="w" id="rowt2d">Part thickness (mm)<input type="number" step="0.1" min="0.1" data-k="t2d"></label>
+          <p class="note w" id="note2d"></p>
+        </div>
+        <label class="w" id="uprow">Thickness direction
+          <select data-k="up"><option value="auto">Auto (thinnest)</option><option value="X">Model X</option><option value="Y">Model Y</option><option value="Z">Model Z</option></select></label>
+        <label>Nudge X (mm)<input type="number" step="0.5" data-k="nx"></label>
+        <label>Nudge Y (mm)<input type="number" step="0.5" data-k="ny"></label>
+        <div class="w"><button class="btn ghost" id="rot" type="button" style="width:100%"><svg class="i"><use href="#i-turn"/></svg>Turn part 90&deg; in plan</button></div>
+      </div>
+    </section>
+    <section>
+      <h2><b>2</b>Stock &amp; cutter</h2>
+      <div class="f">
+        <label>Profile cutter &Oslash; (mm)<input type="number" step="0.001" min="0.1" data-k="toolD"></label>
+        <label>Margin round part (mm)<input type="number" step="0.5" min="0" data-k="margin"></label>
+      </div>
+    </section>
+    <section data-mode="dowel">
+      <h2><b>3</b>Dowel pins</h2>
+      <div class="f">
+        <label>Pin &Oslash; (mm)<input type="number" step="0.01" min="1" data-k="pinD"></label>
+        <label>Hole clearance (mm)<input type="number" step="0.005" min="0" data-k="clr"></label>
+        <label class="w">Min wall, hole to edge (mm)<input type="number" step="0.5" min="0" data-k="wall"></label>
+        <label class="chk w"><input type="checkbox" data-k="stockAuto">Auto stock size</label>
+        <label>Stock X (mm)<input type="number" step="1" min="1" data-k="stockX" data-auto="stockAuto"></label>
+        <label>Stock Y (mm)<input type="number" step="1" min="1" data-k="stockY" data-auto="stockAuto"></label>
+        <label class="w">Stock Z, thickness (mm)<input type="number" step="0.1" min="0.1" data-k="stockT" data-auto="stockAuto"></label>
+        <p class="note w" id="manualnote" hidden>Manual blank: the pin options are re-ranked for the most accurate setup that fits it, trying the blank both ways round.</p>
+        <div class="w btnrow">Pin choice<button class="btn ghost sm" id="clearpins" type="button">Clear</button></div>
+        <p class="note w">Click one or two pin holes on the plan to limit the options to those pins.</p>
+      </div>
+    </section>
+    <section data-mode="vice">
+      <h2><b>3</b>Vice</h2>
+      <div class="f">
+        <label>Flip
+          <select data-k="vFlip"><option value="roll">Roll front &harr; back</option><option value="turn">Turn left &harr; right</option></select></label>
+        <label>End stop on
+          <select data-k="vStop"><option value="L">Left end</option><option value="R">Right end</option></select></label>
+        <label class="w">Stock sits on
+          <select data-k="vSeat"><option value="ledge">Jaw ledges (3 mm grip)</option><option value="floor">Vice floor / parallels</option></select></label>
+        <label>Parallel height (mm)<input type="number" step="0.5" min="0" max="19" data-k="vPar" id="vPar"></label>
+        <label>Max jaw opening (mm)<input type="number" step="1" min="1" data-k="vMax"></label>
+        <label class="chk w"><input type="checkbox" data-k="vAuto">Auto stock size</label>
+        <label>Length, along jaws (mm)<input type="number" step="0.01" min="1" data-k="vL" data-auto="vAuto"></label>
+        <label>Width, between jaws (mm)<input type="number" step="0.01" min="1" data-k="vW" data-auto="vAuto"></label>
+        <label class="w">Stock thickness (mm)<input type="number" step="0.1" min="0.1" data-k="stockT" data-auto="vAuto"></label>
+        <label class="chk w"><input type="checkbox" data-k="vEndAuto">Centre stock in jaws</label>
+        <label>Stock end from jaw end (mm)<input type="number" step="0.5" data-k="vEnd" data-auto="vEndAuto"></label>
+        <label>Measuring error (&plusmn;mm)<input type="number" step="0.01" min="0" data-k="vU"></label>
+      </div>
+    </section>
+  </aside>
+  <main class="center" id="center">
+    <div class="bar2">
+      <div class="seg noprint" role="group" aria-label="Method">
+        <button type="button" data-tab="dowel" aria-pressed="true">Dowel pins on spoilboard</button><button type="button" data-tab="vice" aria-pressed="false">Vice with end stop</button>
+      </div>
+      <div class="rec" id="rec"></div>
+    </div>
+    <div class="card"><div class="hd"><h2>Plan view</h2><span class="sum">looking down on the machine, front at the bottom</span></div><div class="plans" id="plans"></div>
+      <div class="legend"><span style="--c:var(--c-part)"><i></i>Part</span><span style="--c:var(--c-pin)"><i></i>Dowel holes, pins, stop</span><span style="--c:var(--c-axis)"><i></i>Flip axis</span><span style="--c:var(--c-datum)"><i></i>XY datum</span><span style="--c:var(--c-mark)"><i></i>Corner mark</span></div></div>
+    <div id="results">
+    <div class="card noprint" id="optcard"><div class="hd"><h2>Pin options</h2><span class="sum">best balance of blank size and accuracy first</span></div><ul class="opts" id="opts"></ul></div>
+    <div class="two">
+      <div class="card" id="checkcard"><div class="hd"><h2>Checks</h2></div><ul class="checks" id="checks"></ul></div>
+      <div class="card"><div class="hd"><h2>Key dimensions</h2></div><div id="dims"></div></div>
+    </div>
+    <div class="card"><div class="hd"><h2>Setup sheet</h2><span class="sum">work through in order; keep the datum and stop untouched between sides</span></div><ol class="steps" id="steps"></ol></div>
+    </div>
+  </main>
 </div>
 <div class="veil" id="mapveil" hidden><div class="sheet" role="dialog" aria-label="Spoilboard hole map">
   <header><h3>Makera Z1 MDF spoilboard &mdash; hole map</h3><span class="mut">hole numbers match the plan &middot; p.2&ndash;4 are the spacing tables</span><div class="sp"></div>
@@ -340,7 +392,7 @@ function variant(k) {                 // part turned k x 90 deg in plan: {w,h,ur
   const w = Math.max(x1 - x0, 0.01), h = Math.max(y1 - y0, 0.01), sc = Math.min(16, 1800 / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.max(2, Math.ceil(w * sc)); c.height = Math.max(2, Math.ceil(h * sc));
   const g = c.getContext('2d'); g.setTransform(sc, 0, 0, -sc, -x0 * sc, y1 * sc);
-  g.fillStyle = '#2f6bff'; g.strokeStyle = '#2f6bff'; g.lineWidth = 0.8 / sc; g.lineJoin = 'round';
+  g.fillStyle = '#2563b6'; g.strokeStyle = '#2563b6'; g.lineWidth = 0.8 / sc; g.lineJoin = 'round';
   g.beginPath();
   if (G.tris) { const a = sets[0];        // drawn in batches: one huge path is very slow to fill
     for (let i = 0; i < a.length; i += 6) { g.moveTo(a[i], a[i+1]); g.lineTo(a[i+2], a[i+3]); g.lineTo(a[i+4], a[i+5]); g.closePath(); if (i % 12000 === 11994) { g.fill(); g.stroke(); g.beginPath(); } }
@@ -725,7 +777,7 @@ function renderDowel() {
   const c = top[S.pick];
   if (S.stockAuto) { S.stockX = c.stock.w; S.stockY = c.stock.h; }
   $('#manualnote').hidden = S.stockAuto;
-  $('#optcard h2 span').textContent = S.stockAuto ? 'best balance of blank size and accuracy first' : 'for your blank, most accurate first';
+  $('#optcard .sum').textContent = S.stockAuto ? 'best balance of blank size and accuracy first' : 'for your blank, most accurate first';
   $('#plans').innerHTML =
     `<div class="plan"><h3>Side A &mdash; first operation (no pins fitted)</h3>${svgDowel(c, 'A')}<p>Orange rings: bore these two &Oslash;${f(S.pinD)} holes through the stock in this setup. Yellow triangle: mark this corner of the stock.</p></div>` +
     `<div class="plan"><h3>Side B &mdash; flipped ${c.axV ? 'left ↔ right' : 'front ↔ back'} onto the pins</h3>${svgDowel(c, 'B')}<p>Orange dots: ${f(S.pinD)} mm dowels in the bed. The marked corner should now be where the triangle shows, face down.</p></div>`;
@@ -770,7 +822,7 @@ function renderDowel() {
     `Release the blank, clear chips from the board and the holes, and press ${f(S.pinD)} mm dowels into the bed at <b>${hn(c.a)}</b> and <b>${hn(c.b)}</b>.`,
     `Flip the blank <b>${flipWord(c)}</b> and seat it on both pins. The marked corner ends up ${c.axV ? 'front-right' : 'back-left'}, face down. Clamp without lifting it off the board.`,
     `Side B: keep the <b>same XY datum</b>. In CAM the side-B setup uses the same origin point with the model flipped about the ${c.axV ? 'Y' : 'X'} direction, so only ${c.axV ? 'X' : 'Y'} reverses. Machine side B, then cut the tabs.`
-  ].map(x => `<li><div>${x}</div></li>`).join('');
+  ].map((x, i) => `<li data-k="${STEPK[i][0]}"><div><span class="kind">${STEPK[i][1]}</span>${x}</div></li>`).join('');
 }
 
 /* ---------- Vice planning ---------- */
@@ -862,9 +914,11 @@ function renderVice() {
     roll ? `<b>Roll the blank front ↔ back</b>: the same end goes back on the stop, and the opposite side face now meets the fixed jaw. The corner mark ends up at the stop, against the moving jaw, face down.`
          : `<b>Turn the blank left ↔ right</b>: the same side face stays on the fixed jaw, and the opposite end now meets the stop. The corner mark ends up at the far end, against the fixed jaw, face down.`,
     `Side B: same datum. The part now starts ${f(c.fromStop(c.B))} mm from the stop and ${f(c.fromJaw(c.B))} mm from the fixed jaw. Machine side B, then cut the tabs.`
-  ].map(x => `<li><div>${x}</div></li>`).join('');
+  ].map((x, i) => `<li data-k="${STEPV[i][0]}"><div><span class="kind">${STEPV[i][1]}</span>${x}</div></li>`).join('');
 }
 
+const STEPV = [['prep','Prepare'],['prep','End stop'],['prep','Load'],['datum','Datum'],['a','Side A'],['flip','Flip'],['flip','Flip'],['b','Side B']];
+const STEPK = [['prep','Prepare'],['prep','Fix blank'],['datum','Datum'],['datum','Datum'],['a','Side A'],['flip','Flip'],['flip','Flip'],['b','Side B']];
 /* ---------- Render + UI ---------- */
 function showChecks(ck) {
   const cls = {ok:'ok', info:'', warn:'warn', bad:'err'}, tag = {ok:'OK', info:'Note', warn:'Check', bad:'Error'}, rank = {bad:0, warn:1, ok:2, info:3};
